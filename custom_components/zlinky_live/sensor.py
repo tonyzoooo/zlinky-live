@@ -23,7 +23,6 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, UnitOfEnergy
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
@@ -31,6 +30,7 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from . import teleinfo
+from .device import device_info
 
 
 def _enum_value(value: Any) -> str:
@@ -250,7 +250,7 @@ class ZLinkySensor(CoordinatorEntity, SensorEntity):
         super().__init__(coordinator)
         self.entity_description = description
         self._attr_unique_id = f"{ieee}_{description.key}"
-        self._attr_device_info = DeviceInfo(identifiers={("zha", ieee)})
+        self._attr_device_info = device_info(ieee)
 
     @property
     def native_value(self) -> Any:
@@ -293,7 +293,7 @@ class ZLinkyEnergySensor(CoordinatorEntity, SensorEntity):
         self._key = key
         self._attr_name = name
         self._attr_unique_id = f"{ieee}_energy_{key.lower()}"
-        self._attr_device_info = DeviceInfo(identifiers={("zha", ieee)})
+        self._attr_device_info = device_info(ieee)
         self._attr_icon = "mdi:sigma" if key == "TOTAL" else "mdi:counter"
 
     @property
@@ -323,7 +323,7 @@ class ZLinkyPowerSensor(CoordinatorEntity, SensorEntity):
     def __init__(self, coordinator: DataUpdateCoordinator, ieee: str) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{ieee}_apparent_power"
-        self._attr_device_info = DeviceInfo(identifiers={("zha", ieee)})
+        self._attr_device_info = device_info(ieee)
 
     @property
     def native_value(self) -> int | None:

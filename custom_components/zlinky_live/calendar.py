@@ -13,7 +13,6 @@ from datetime import date, datetime, timedelta
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
@@ -22,6 +21,7 @@ from homeassistant.helpers.update_coordinator import (
 from homeassistant.util import dt as dt_util
 
 from . import teleinfo
+from .device import device_info
 
 
 def build_events(
@@ -85,7 +85,7 @@ class ZLinkyTempoCalendar(CoordinatorEntity, CalendarEntity):
         super().__init__(coordinator)
         self._rte_days = rte_days
         self._attr_unique_id = f"{ieee}_tempo_calendar"
-        self._attr_device_info = DeviceInfo(identifiers={("zha", ieee)})
+        self._attr_device_info = device_info(ieee)
 
     def _days(self) -> dict[date, teleinfo.TempoColor]:
         """Merged view: RTE days plus meter today/tomorrow (meter wins)."""

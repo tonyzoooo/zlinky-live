@@ -513,3 +513,42 @@ async def test_lovelace_card_served_and_registered(
     await async_register_lovelace_card(hass)
     await async_register_lovelace_card(hass)
     assert hass.data.get(CARD_REGISTERED_KEY) is True
+
+
+async def test_meter_device_is_distinct_from_zha_device(
+    hass, enable_custom_integrations, monkeypatch
+):
+    """Our device carries an explicit name so it is tellable from ZHA's.
+
+    HA namespaces device identifiers per config entry, so the entities
+    cannot attach to the ZHA device itself; they get a linked device.
+    """
+    from custom_components.zlinky_live.device import DEVICE_NAME
+
+    monkeypatch.setattr(
+        zha_access, "get_clusters", lambda hass, ieee: history_clusters()
+    )
+    entry = await _make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = dr.async_get(hass)
+    devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
+    assert len(devices) == 1
+    device = devices[0]
+    assert device.name == DEVICE_NAME == "ZLinky meter"
+    assert device.manufacturer == "LiXee"
+    assert device.model == "ZLinky_TIC"
+    assert device.identifiers == {("zha", ZLINKY_IEEE)}
+
+    # The ZHA device stays separate and is reachable as the linked device.
+    zha_devices = [d for d in registry.devices if d.id != device.id]
+    assert len(zha_devices) == 1
+    assert zha_devices[0].name == "ZLinky"
+
+    # Entities belong to our device, not the ZHA one.
+    entity_registry = er.async_get(hass)
+    entity_id = entity_registry.async_get_entity_id(
+        Platform.SENSOR, DOMAIN, f"{ZLINKY_IEEE}_today_color"
+    )
+    assert entity_registry.async_get(entity_id).device_id == device.id
