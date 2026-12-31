@@ -1,7 +1,8 @@
 PYTHON := .venv/bin/python
 RUFF := .venv/bin/ruff
+HA_PYTHON := .venv-ha314/bin/python
 
-.PHONY: install lint format test check
+.PHONY: install lint format test test-ha check
 
 install:
 	python3 -m venv .venv
@@ -16,6 +17,9 @@ format:
 
 test:
 	$(PYTHON) -m pytest -v
+
+test-ha:
+	$(HA_PYTHON) -m pytest tests/test_config_flow.py -v
 
 check: lint
 	$(RUFF) format --check .

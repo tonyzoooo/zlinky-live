@@ -1,0 +1,5 @@
+# HA integration tests — install into the Python 3.14 venv (.venv-ha314),
+# see README "HA dev environment". PHCC pins the homeassistant version.
+# ZHA's runtime requirements (zha==2.3.1, zha-quirks==2.3.0) are installed
+# on demand by HA; install them manually when working on the ZHA access layer.
+pytest-homeassistant-custom-component

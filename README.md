@@ -39,6 +39,24 @@ The parsing core (`custom_components/zlinky_live/teleinfo.py`) has no Home Assis
 imports and is unit-tested outside of HA. HA-dependent modules are compile-checked
 (`py_compile`) here and will be integration-tested in phase 1 inside a dev HA venv.
 
+## HA dev environment (phase 1+)
+
+Tests that need a real Home Assistant run in a separate Python 3.14 venv
+(matches the production container) with `pytest-homeassistant-custom-component`:
+
+```bash
+python3 -m venv .venv-ha && .venv-ha/bin/pip install homeassistant  # provides uv
+.venv-ha/bin/uv python install 3.14
+.venv-ha/bin/uv venv --python 3.14 .venv-ha314
+.venv-ha/bin/uv pip install --python .venv-ha314/bin/python -r requirements-dev-ha.txt
+make test-ha   # HA-dependent tests (config flow, ZHA access layer)
+```
+
+Pure parsing tests keep running in `.venv` via `make test` / `make check`.
+Note: HA 2026.10+ re-architected ZHA around a new `zha` package wrapping
+zigpy 2.3 — the ZHA access layer targets the APIs of the HA version running
+in production (see scratch notes / code comments).
+
 ## Capturing real meter data
 
 See [scripts/capture_fixtures.md](scripts/capture_fixtures.md). Real captures replace
