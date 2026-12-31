@@ -21,12 +21,14 @@ class FakeCluster:
     def __init__(self, values: dict[int, Any], error: Exception | None = None) -> None:
         self._values = values
         self.error = error
+        self.requests: list[list[int]] = []
 
     async def read_attributes(
         self, attributes: list[int], allow_cache: bool = False
     ) -> tuple[dict[int, Any], dict[int, Any]]:
         if self.error is not None:
             raise self.error
+        self.requests.append(list(attributes))
         success = {
             attr: self._values[attr] for attr in attributes if attr in self._values
         }
@@ -95,6 +97,96 @@ def test_poll_once_accepts_legacy_dict_return():
     assert frame.apparent_power_va == 190
 
 
+def test_poll_fast_reads_only_fast_attrs():
+    clusters = _history_clusters()
+    frame = asyncio.run(reader.ZLinkyReader(clusters).poll_fast())
+    assert frame is not None
+    # PTEC + apparent power only: no manufacturer data yet
+    assert frame.mode is teleinfo.TicMode.UNKNOWN
+    assert frame.today_color is teleinfo.TempoColor.BLUE
+    assert frame.current_period is teleinfo.Period.HC
+    assert frame.apparent_power_va == 190
+    assert clusters[teleinfo.MANUFACTURER_CLUSTER_ID].requests == []
+    assert clusters[teleinfo.METERING_CLUSTER_ID].requests == [
+        [teleinfo.ATTR_METERING_PTEC]
+    ]
+    assert clusters[teleinfo.ELECTRICAL_MEASUREMENT_CLUSTER_ID].requests == [
+        [teleinfo.ATTR_APPARENT_POWER]
+    ]
+
+
+def test_poll_slow_reads_slow_attrs():
+    clusters = _history_clusters()
+    frame = asyncio.run(reader.ZLinkyReader(clusters).poll_slow())
+    assert frame is not None
+    assert frame.mode is teleinfo.TicMode.HISTORIQUE
+    assert frame.tomorrow_color is teleinfo.TempoColor.RED
+    assert frame.indexes_wh["BBRHCJB"] == 1000001
+    # no PTEC/apparent power in a slow poll
+    assert frame.today_color is None
+    assert frame.apparent_power_va is None
+    metering_requests = clusters[teleinfo.METERING_CLUSTER_ID].requests
+    assert metering_requests == [reader.METERING_SLOW_ATTRS]
+    assert teleinfo.ATTR_METERING_PTEC not in metering_requests[0]
+
+
+def test_fast_and_slow_polls_merge_into_one_frame():
+    clusters = _history_clusters()
+    zlinky_reader = reader.ZLinkyReader(clusters)
+    asyncio.run(zlinky_reader.poll_fast())
+    frame = asyncio.run(zlinky_reader.poll_slow())
+    assert frame is not None
+    assert frame.mode is teleinfo.TicMode.HISTORIQUE
+    assert frame.today_color is teleinfo.TempoColor.BLUE
+    assert frame.tomorrow_color is teleinfo.TempoColor.RED
+    assert frame.current_period is teleinfo.Period.HC
+    assert frame.apparent_power_va == 190
+    assert frame.indexes_wh["BBRHPJR"] == 600006
+
+
+def test_handle_attribute_update_merges_into_frame():
+    clusters = _history_clusters()
+    zlinky_reader = reader.ZLinkyReader(clusters)
+    asyncio.run(zlinky_reader.poll_once())
+    frame = zlinky_reader.handle_attribute_update(
+        teleinfo.ELECTRICAL_MEASUREMENT_CLUSTER_ID,
+        teleinfo.ATTR_APPARENT_POWER,
+        420,
+    )
+    assert frame is not None
+    assert frame.apparent_power_va == 420
+    # other values untouched
+    assert frame.mode is teleinfo.TicMode.HISTORIQUE
+    assert frame.today_color is teleinfo.TempoColor.BLUE
+
+
+def test_handle_attribute_update_ignores_untracked():
+    clusters = _history_clusters()
+    zlinky_reader = reader.ZLinkyReader(clusters)
+    asyncio.run(zlinky_reader.poll_once())
+    assert zlinky_reader.handle_attribute_update(0x0B04, 0x9999, 1) is None
+    assert zlinky_reader.handle_attribute_update(0x1234, 0x0001, 1) is None
+    assert (
+        zlinky_reader.handle_attribute_update(
+            0x0B04, teleinfo.ATTR_APPARENT_POWER, None
+        )
+        is None
+    )
+
+
+def test_handle_attribute_update_before_any_poll():
+    """A self-report can be the first data source (e.g. power reports)."""
+    zlinky_reader = reader.ZLinkyReader(_history_clusters())
+    frame = zlinky_reader.handle_attribute_update(
+        teleinfo.ELECTRICAL_MEASUREMENT_CLUSTER_ID,
+        teleinfo.ATTR_APPARENT_POWER,
+        190,
+    )
+    assert frame is not None
+    assert frame.apparent_power_va == 190
+    assert frame.mode is teleinfo.TicMode.UNKNOWN
+
+
 def test_poll_once_tolerates_manufacturer_read_failure():
     """v2 firmware read errors must not kill the poll; next poll recovers."""
     clusters = _history_clusters(ff66_error=RuntimeError("v2 read error"))
@@ -134,7 +226,7 @@ def test_run_loop_polls_until_stopped():
             if len(frames) >= 2:
                 stop.set()
 
-        await reader.ZLinkyReader(clusters, interval=0.01).run(on_frame, stop)
+        await reader.ZLinkyReader(clusters, fast_interval=0.01).run(on_frame, stop)
 
     asyncio.run(scenario())
     assert len(frames) == 2

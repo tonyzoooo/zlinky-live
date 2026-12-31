@@ -8,6 +8,7 @@ application controller, which keeps this independent of the radio stack.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -51,3 +52,36 @@ def get_clusters(
         _LOGGER.warning("endpoint %s not found on %s", endpoint_id, ieee)
         return {}
     return dict(endpoint.in_clusters)
+
+
+def subscribe_attribute_updates(
+    cluster: Any, callback: Callable[[int, Any], None]
+) -> Callable[[], None]:
+    """Subscribe to a cluster's attribute-report events.
+
+    `callback` receives (attribute_id, value) for every self-reported
+    attribute. Returns an unsubscribe callable. Uses zigpy's `on_event`
+    API (zigpy >= 2.3) and falls back to the legacy `add_listener`
+    protocol on older versions.
+    """
+    on_event = getattr(cluster, "on_event", None)
+    if on_event is not None:
+
+        def _on_event(event: Any) -> None:
+            callback(event.attribute_id, event.value)
+
+        return on_event("attribute_updated", _on_event)
+
+    class _LegacyListener:
+        def attribute_updated(
+            self, attr_id: int, value: Any, timestamp: Any = None
+        ) -> None:
+            callback(attr_id, value)
+
+    listener = _LegacyListener()
+    cluster.add_listener(listener)
+
+    def _unsubscribe() -> None:
+        cluster.remove_listener(listener)
+
+    return _unsubscribe

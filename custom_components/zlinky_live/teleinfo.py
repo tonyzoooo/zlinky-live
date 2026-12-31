@@ -298,13 +298,19 @@ def normalize(
             _attr_str(attributes, ATTR_TOMORROW_COLOR)
         )
         if metering:
-            # PTEC (0x0702/0x0020) gives today's period + color directly.
-            frame.current_period, frame.today_color = parse_ptec(
-                _attr_str(metering, ATTR_METERING_PTEC)
-            )
             frame.indexes_wh.update(parse_metering_indexes(metering, mode))
         # Fallback when PTEC is unavailable: today's color from yesterday's
         # persisted DEMAIN or the RTE calendar (phase 2).
+
+    if metering and mode is not TicMode.STANDARD:
+        # PTEC (0x0702/0x0020) gives today's period + color directly
+        # (history mode). Parse it whenever present: a fast poll may not
+        # have manufacturer data yet, leaving the mode unknown.
+        period, color = parse_ptec(_attr_str(metering, ATTR_METERING_PTEC))
+        if period is not None:
+            frame.current_period = period
+        if color is not None:
+            frame.today_color = color
 
     if electrical:
         value = _attr_int(electrical, ATTR_APPARENT_POWER)

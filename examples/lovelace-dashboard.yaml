@@ -1,0 +1,69 @@
+# ZLinky Live — example dashboard (standard HA cards, no custom card needed).
+#
+# HOW TO USE
+#   1. Find your entity IDs: Settings → Devices & Services → Devices →
+#      your ZLinky → click each entity (the ID is under the pencil icon).
+#   2. Replace every CAPS placeholder below with your entity IDs.
+#      Our 4 sensors default to (adapt if you renamed them):
+#        sensor.zlinky_tic_today_color
+#        sensor.zlinky_tic_tomorrow_color
+#        sensor.zlinky_tic_current_period
+#        sensor.zlinky_tic_tic_mode
+#   3. Paste: create a dashboard (Settings → Dashboards → Add dashboard),
+#      open it → pencil (edit) → ⋮ → "Raw configuration editor", paste
+#      this whole file, save.
+#
+# Grid energy vs consumption:
+#   - "Live consumption" = instantaneous apparent power (VA) from the ZLinky.
+#   - "Grid energy indexes" = cumulative kWh drawn from the grid (the Linky
+#     only sees grid energy; self-consumed solar is invisible to it).
+
+title: ZLinky Live
+views:
+  - title: Energy
+    path: zlinky
+    cards:
+      - type: gauge
+        name: Live consumption
+        entity: sensor.ZLINKY_APPARENT_POWER_VA
+        unit: VA
+        min: 0
+        max: 12000 # adapt to your subscription (kVA x 1000)
+        severity:
+          green: 0
+          yellow: 6000
+          red: 9000
+
+      - type: entities
+        title: Tempo status
+        entities:
+          - entity: sensor.zlinky_tic_today_color
+            name: Today
+          - entity: sensor.zlinky_tic_tomorrow_color
+            name: Tomorrow
+          - entity: sensor.zlinky_tic_current_period
+            name: Period
+          - entity: sensor.zlinky_tic_tic_mode
+            name: TIC mode
+
+      - type: entities
+        title: Grid energy indexes (kWh)
+        entities:
+          - entity: sensor.ZLINKY_INDEX_BBRHCJB
+            name: Blue off-peak
+          - entity: sensor.ZLINKY_INDEX_BBRHPJB
+            name: Blue peak
+          - entity: sensor.ZLINKY_INDEX_BBRHCJW
+            name: White off-peak
+          - entity: sensor.ZLINKY_INDEX_BBRHPJW
+            name: White peak
+          - entity: sensor.ZLINKY_INDEX_BBRHCJR
+            name: Red off-peak
+          - entity: sensor.ZLINKY_INDEX_BBRHPJR
+            name: Red peak
+
+      - type: history-graph
+        title: Consumption — last 24 h
+        hours_to_show: 24
+        entities:
+          - entity: sensor.ZLINKY_APPARENT_POWER_VA

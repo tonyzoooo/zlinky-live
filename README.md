@@ -10,12 +10,19 @@ Home Assistant custom integration for the [LiXee ZLinky_TIC](https://github.com/
 
 ## Status
 
-**Phase 1 — core integration (code complete, awaiting on-hardware validation).**
-Config flow (v1/v2 device picker), ZHA access layer, polling reader and the
-first sensors (today/tomorrow color, current period, TIC mode — the data ZHA
-does not map on the ZLinky) are implemented and tested: 64 pure-venv tests +
-11 HA-venv tests (`make test` / `make test-ha`). Not yet validated against the
-real meter.
+**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo) — v0.1.1.
+Phase 2b (hybrid polling) shipped in v0.2.0.**
+Config flow (v1/v2 device picker), ZHA access layer and the first sensors
+(today/tomorrow color, current period, TIC mode — the data ZHA does not map
+on the ZLinky) are implemented, tested and confirmed working against the real
+meter: 71 pure-venv tests + 15 HA-venv tests (`make test` / `make test-ha`).
+
+Polling is hybrid: fast-changing attributes (PTEC, apparent power) every 30 s,
+slow-changing ones (Tempo colors, tariff option, mode, indexes) every 10 min,
+plus instant updates from zigpy attribute-report events when the firmware
+self-reports. Sensors carry state-dependent icons (red day → fire, HC → night,
+etc.). See [examples/lovelace-dashboard.yaml](examples/lovelace-dashboard.yaml)
+for a ready-to-paste dashboard (live consumption vs grid energy indexes).
 
 ## Roadmap
 

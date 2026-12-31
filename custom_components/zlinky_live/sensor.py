@@ -39,33 +39,48 @@ class ZLinkySensorEntityDescription(SensorEntityDescription):
     """Describes a ZLinky Live sensor entity."""
 
     value_fn: Callable[[teleinfo.NormalizedFrame], Any]
+    # State-dependent icons (e.g. red day -> fire); falls back to `icon`.
+    state_icons: dict[str, str] | None = None
 
+
+_TEMPO_COLOR_ICONS = {
+    "blue": "mdi:snowflake",
+    "white": "mdi:weather-partly-cloudy",
+    "red": "mdi:fire",
+}
 
 SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
     ZLinkySensorEntityDescription(
         key="today_color",
         name="Today color",
+        icon="mdi:palette",
         device_class=SensorDeviceClass.ENUM,
         options=["blue", "white", "red", "unknown"],
         value_fn=lambda frame: _enum_value(frame.today_color),
+        state_icons=_TEMPO_COLOR_ICONS,
     ),
     ZLinkySensorEntityDescription(
         key="tomorrow_color",
         name="Tomorrow color",
+        icon="mdi:palette-outline",
         device_class=SensorDeviceClass.ENUM,
         options=["blue", "white", "red", "unknown"],
         value_fn=lambda frame: _enum_value(frame.tomorrow_color),
+        state_icons=_TEMPO_COLOR_ICONS,
     ),
     ZLinkySensorEntityDescription(
         key="current_period",
         name="Current period",
+        icon="mdi:clock-outline",
         device_class=SensorDeviceClass.ENUM,
         options=["HC", "HP", "unknown"],
         value_fn=lambda frame: _enum_value(frame.current_period),
+        state_icons={"HC": "mdi:weather-night", "HP": "mdi:weather-sunny"},
     ),
     ZLinkySensorEntityDescription(
         key="tic_mode",
         name="TIC mode",
+        icon="mdi:information-outline",
         device_class=SensorDeviceClass.ENUM,
         options=["historique", "standard", "unknown"],
         value_fn=lambda frame: frame.mode.value,
@@ -110,3 +125,12 @@ class ZLinkySensor(CoordinatorEntity, SensorEntity):
         if self.coordinator.data is None:
             return None
         return self.entity_description.value_fn(self.coordinator.data)
+
+    @property
+    def icon(self) -> str | None:
+        """State-dependent icon when the description defines one."""
+        state_icons = self.entity_description.state_icons
+        value = self.native_value
+        if state_icons and isinstance(value, str) and value in state_icons:
+            return state_icons[value]
+        return self.entity_description.icon

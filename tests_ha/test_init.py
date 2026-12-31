@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from helpers import history_clusters
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
@@ -70,6 +72,67 @@ async def test_setup_creates_coordinator_and_sensors(
         state = hass.states.get(entity_id)
         assert state is not None, key
         assert state.state == expected, key
+
+    expected_icons = {
+        "today_color": "mdi:snowflake",  # blue day
+        "tomorrow_color": "mdi:fire",  # red day
+        "current_period": "mdi:weather-night",  # HC
+        "tic_mode": "mdi:information-outline",
+    }
+    for key, expected in expected_icons.items():
+        entity_id = registry.async_get_entity_id(
+            Platform.SENSOR, DOMAIN, f"{ZLINKY_IEEE}_{key}"
+        )
+        state = hass.states.get(entity_id)
+        assert state.attributes.get("icon") == expected, key
+
+
+async def test_attribute_event_updates_sensors(
+    hass, enable_custom_integrations, monkeypatch
+):
+    """A firmware self-report must refresh the coordinator and sensors."""
+    clusters = history_clusters()
+    monkeypatch.setattr(zha_access, "get_clusters", lambda hass, ieee: clusters)
+    entry = await _make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        Platform.SENSOR, DOMAIN, f"{ZLINKY_IEEE}_today_color"
+    )
+    assert hass.states.get(entity_id).state == "blue"
+
+    # Firmware self-reports PTEC = HPJR (peak period, red day).
+    clusters[0x0702].emit_attribute(0x0020, "HPJR")
+    await asyncio.sleep(0)
+    await hass.async_block_till_done()
+
+    frame = entry.runtime_data.coordinator.data
+    assert frame.today_color.value == "red"
+    assert frame.current_period.value == "HP"
+    assert hass.states.get(entity_id).state == "red"
+
+    # ... and apparent power on the electrical cluster.
+    clusters[0x0B04].emit_attribute(0x050F, 420)
+    await asyncio.sleep(0)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.coordinator.data.apparent_power_va == 420
+
+
+async def test_unload_removes_listeners(hass, enable_custom_integrations, monkeypatch):
+    clusters = history_clusters()
+    monkeypatch.setattr(zha_access, "get_clusters", lambda hass, ieee: clusters)
+    entry = await _make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert all(cluster.event_listeners for cluster in clusters.values())
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.NOT_LOADED
+    assert all(not cluster.event_listeners for cluster in clusters.values())
 
 
 async def test_setup_retries_when_clusters_unavailable(
