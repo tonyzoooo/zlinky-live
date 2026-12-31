@@ -1,8 +1,13 @@
 # HA integration tests — install into the Python 3.14 venv (.venv-ha314),
 # see README "HA dev environment". PHCC pins the homeassistant version.
 #
+# habluetooth is pinned because PHCC's test plugins patch
+# habluetooth.util.recover_adapter, which was removed in habluetooth 10.x.
+# home-assistant-bluetooth only requires habluetooth>=4.0, so 9.0.0 is safe.
+habluetooth==9.0.0
+pytest-homeassistant-custom-component
+#
 # Note: zha_access.py imports ZHA's gateway helper behind a guarded import,
 # so its tests monkeypatch the helper and do NOT need ZHA's full runtime
 # dependency tree (aiousbwatcher, ha_silabs_firmware_client, ...). Install
 # those only when working against a live ZHA gateway.
-pytest-homeassistant-custom-component
