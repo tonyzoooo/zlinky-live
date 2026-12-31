@@ -28,8 +28,11 @@ events when the firmware self-reports.
 
 **RTE Tempo API (optional, v0.3.0):** enable it in the integration options
 with your free client ID/secret from data.rte-france.com. It fills tomorrow's
-color when the firmware does not expose it (v2 firmware gap) and cross-checks
-today's color against the meter; mismatches are flagged on the coherence
+color when the firmware does not expose it (v2 firmware gap), cross-checks
+today's color against the meter, and feeds the Tempo calendar forecast
+(D+2..D+15) and the season day counters. Without it, the calendar only shows
+the days the meter itself knows (today, plus tomorrow on firmware that
+exposes DEMAIN); mismatches are flagged on the coherence
 sensor and in the logs instead of being silently resolved. Meter data always
 wins when present. See [examples/lovelace-dashboard.yaml](examples/lovelace-dashboard.yaml)
 for a ready-to-paste dashboard (live consumption vs grid energy indexes).
