@@ -14,6 +14,7 @@
 #        sensor.zlinky_tic_current_period
 #        sensor.zlinky_tic_tic_mode
 #        sensor.zlinky_tic_energy_price        (v0.4.0, if price data enabled)
+#        sensor.zlinky_tic_subscription_price  (v0.5.0, yearly fixed part)
 #      The ZHA entities for the same indexes also work if you prefer them.
 #   3. Paste: create a dashboard (Settings -> Dashboards -> Add dashboard),
 #      open it -> pencil (edit) -> three-dot menu -> "Raw configuration editor",
@@ -65,6 +66,8 @@ views:
             name: Total (kWh)
           - entity: sensor.ZLINKY_ENERGY_PRICE_EUR_KWH
             name: Current price (EUR/kWh)
+          - entity: sensor.ZLINKY_SUBSCRIPTION_PRICE_EUR_YEAR
+            name: Subscription (EUR/year)
           - entity: sensor.ZLINKY_INDEX_BBRHCJB
             name: Blue off-peak
           - entity: sensor.ZLINKY_INDEX_BBRHPJB

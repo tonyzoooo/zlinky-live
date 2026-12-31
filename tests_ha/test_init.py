@@ -346,6 +346,16 @@ async def test_energy_price_sensor(hass, enable_custom_integrations, monkeypatch
     assert state.state == "0.1356"
     assert state.attributes.get("unit_of_measurement") == "EUR/kWh"
 
+    assert frame.subscription_eur_year == 120.0
+    sub_id = registry.async_get_entity_id(
+        Platform.SENSOR, DOMAIN, f"{ZLINKY_IEEE}_subscription_price"
+    )
+    assert sub_id is not None
+    sub_state = hass.states.get(sub_id)
+    assert sub_state is not None
+    assert sub_state.state == "120.0"
+    assert sub_state.attributes.get("unit_of_measurement") == "EUR/year"
+
 
 async def test_price_sensor_absent_when_disabled(
     hass, enable_custom_integrations, monkeypatch
@@ -360,3 +370,4 @@ async def test_price_sensor_absent_when_disabled(
 
     frame = entry.runtime_data.coordinator.data
     assert frame.price_eur_kwh is None
+    assert frame.subscription_eur_year is None

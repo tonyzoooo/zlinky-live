@@ -13,7 +13,7 @@ Home Assistant custom integration for the [LiXee ZLinky_TIC](https://github.com/
 **Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0.**
 Config flow (v1/v2 device picker), ZHA access layer, hybrid polling and the
 sensors are implemented, tested and confirmed working against the real
-meter: 112 pure-venv tests + 27 HA-venv tests (`make test` / `make test-ha`).
+meter: 116 pure-venv tests + 27 HA-venv tests (`make test` / `make test-ha`).
 
 Sensors: today/tomorrow color, current period, TIC mode, Tempo coherence
 (diagnostic), per-tier energy indexes, total consumption (the v2 firmware
@@ -34,10 +34,16 @@ for a ready-to-paste dashboard (live consumption vs grid energy indexes).
 **Energy prices (optional, v0.4.0):** enable "Price data" in the integration
 options and set your subscribed power (kVA). Prices come from the French
 regulator's open data (CRE CSVs for the Base, HP/HC and Tempo regulated
-tariffs), no account needed. The `Energy price` sensor (EUR/kWh) then follows
-your meter's current color and period, refreshed daily. Combine it with the
-total consumption sensor in the HA Energy dashboard (Settings -> Dashboards ->
-Energy -> Grid consumption) to track what you draw from the grid.
+tariffs), no account needed. Two sensors then appear: `Energy price`
+(EUR/kWh, follows your meter's current color and period) and
+`Subscription price` (EUR/year, the fixed part). Both refresh daily.
+
+**Cost tracking:** the Linky only sees grid energy, so pair the `Total
+consumption` sensor with a `utility_meter` (daily kWh) and multiply by the
+`Energy price` sensor in a template sensor to estimate what each day cost;
+add the `Subscription price` sensor for the fixed part. Select `Total
+consumption` under Settings -> Dashboards -> Energy -> Grid consumption for
+the official energy dashboard.
 
 ## Roadmap
 

@@ -156,6 +156,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         today = dt_util.now().date()
         if price_book is not None:
             option = option_for_label(frame.tariff_label)
+            if option is not None:
+                frame.subscription_eur_year = price_book.subscription_for(
+                    option, today, subscribed_power
+                )
             if option == "base":
                 frame.price_eur_kwh = price_book.price_for(
                     "base", today, subscribed_power, "base", None

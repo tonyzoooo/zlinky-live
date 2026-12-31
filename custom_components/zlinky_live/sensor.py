@@ -135,6 +135,14 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         suggested_display_precision=4,
         value_fn=lambda frame: frame.price_eur_kwh,
     ),
+    ZLinkySensorEntityDescription(
+        key="subscription_price",
+        name="Subscription price",
+        icon="mdi:file-document-outline",
+        native_unit_of_measurement="EUR/year",
+        suggested_display_precision=2,
+        value_fn=lambda frame: frame.subscription_eur_year,
+    ),
 )
 
 
