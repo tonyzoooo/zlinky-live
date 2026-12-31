@@ -4,10 +4,14 @@ This module intentionally has NO Home Assistant imports so it can be
 unit-tested outside of HA (loaded by file path in tests/conftest.py).
 
 Attribute IDs come from the official ZHA quirk
-(zhaquirks/lixee/zlinky.py, manufacturer cluster 0xFF66).
+(zhaquirks/lixee/zlinky.py, manufacturer cluster 0xFF66) and from the
+ZLinky_TIC firmware docs (fairecasoimeme/Zlinky_TIC README, developer
+synthesis) for the standard clusters (Metering 0x0702, Electrical
+Measurement 0x0B04). The Metering/PTEC mapping was confirmed against
+the author's live ZLinky on 2026-12-31.
 
-Everything marked "VERIFY" must be confirmed against a real meter
-capture during phase 0 (see scripts/capture_fixtures.md).
+Everything still marked "VERIFY" (standard-mode attributes) must be
+confirmed against a real meter running in standard mode.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ from typing import Any
 
 MANUFACTURER_CLUSTER_ID = 0xFF66
 
-# --- Attribute IDs (from zhaquirks/lixee/zlinky.py) ---
+# --- Attribute IDs, manufacturer cluster 0xFF66 (from zhaquirks/lixee) ---
 ATTR_TARIFF_OPTION = 0x0000  # history: OPTARIF / standard: NGTF (both modes)
 ATTR_TOMORROW_COLOR = 0x0001  # history: DEMAIN (4 chars)
 ATTR_HPHC_SCHEDULE = 0x0002  # history: HHPHC
@@ -44,6 +48,32 @@ EASD_ATTRS = {
     ATTR_EASD03: "EASD03",
     ATTR_EASD04: "EASD04",
 }
+
+# --- Standard ZCL clusters (source: ZLinky_TIC firmware docs) ---
+ELECTRICAL_MEASUREMENT_CLUSTER_ID = 0x0B04
+ATTR_APPARENT_POWER = 0x050F  # instantaneous apparent power, VA (confirmed live)
+
+METERING_CLUSTER_ID = 0x0702
+ATTR_METERING_PTEC = 0x0020  # history: PTEC, current period + color (4 chars)
+ATTR_METERING_BASE_INDEX = 0x0000  # history non-Tempo: BASE index (Wh)
+
+# History mode, Tempo contract: BBRx indexes on tier attributes (Wh).
+# Confirmed from firmware docs + live sensor values on 2026-12-31.
+TEMPO_HISTORY_INDEX_ATTRS = {
+    0x0100: "BBRHCJB",  # blue off-peak
+    0x0102: "BBRHPJB",  # blue peak
+    0x0104: "BBRHCJW",  # white off-peak
+    0x0106: "BBRHPJW",  # white peak
+    0x0108: "BBRHCJR",  # red off-peak
+    0x010A: "BBRHPJR",  # red peak
+}
+
+# Standard mode: EASF01..EASF10 supplier indexes on tier attributes (Wh).
+STANDARD_EASF_ATTRS = {0x0100 + 2 * i: f"EASF{i + 1:02d}" for i in range(10)}
+
+# TODO: non-Tempo history contracts (BASE/HCHP/EJP) reuse 0x0000/0x0100/0x0102
+# with contract-dependent labels; add their maps when needed (requires OPTARIF
+# to disambiguate, phase 2).
 
 # Attributes that only exist in one mode (per the quirk's comments).
 # 0x0000 (OPTARIF/NGTF), 0x0009, 0x0010 and 0x0100 exist in both modes
@@ -177,6 +207,46 @@ def decode_stge(value: str | int | None) -> tuple[TempoColor | None, TempoColor 
     return today, tomorrow
 
 
+def parse_ptec(text: str | None) -> tuple[Period | None, TempoColor | None]:
+    """Parse history-mode PTEC into (period, color).
+
+    PTEC is 4 chars and encodes both: 'HPJR' = peak/red, 'HCJB' = off-peak/blue,
+    'HCJW' = off-peak/white. 'BASE' -> (None, None), 'HC'/'HP' -> (period, None).
+    """
+    if not text:
+        return None, None
+    upper = text.upper().strip()
+    period = parse_period_text(upper)
+    color = None
+    if upper.endswith("JB"):
+        color = TempoColor.BLUE
+    elif upper.endswith("JW"):
+        color = TempoColor.WHITE
+    elif upper.endswith("JR"):
+        color = TempoColor.RED
+    return period, color
+
+
+def parse_metering_indexes(attributes: dict[int, Any], mode: TicMode) -> dict[str, int]:
+    """Extract energy indexes (Wh) from raw Metering cluster (0x0702) attributes.
+
+    History/Tempo: BBRx labels; standard: EASFxx labels. Non-Tempo history
+    contracts (BASE/HCHP/EJP) are not mapped yet (see TODO above).
+    """
+    if mode is TicMode.STANDARD:
+        mapping = STANDARD_EASF_ATTRS
+    elif mode is TicMode.HISTORIQUE:
+        mapping = TEMPO_HISTORY_INDEX_ATTRS
+    else:
+        return {}
+    indexes: dict[str, int] = {}
+    for attr_id, label in mapping.items():
+        value = _attr_int(attributes, attr_id)
+        if value is not None:
+            indexes[label] = value
+    return indexes
+
+
 @dataclass
 class NormalizedFrame:
     """Canonical view of one ZLinky attribute set, whatever the TIC mode."""
@@ -190,8 +260,15 @@ class NormalizedFrame:
     raw_attributes: dict[int, Any] = field(default_factory=dict)
 
 
-def normalize(attributes: dict[int, Any]) -> NormalizedFrame:
-    """Normalize a raw 0xFF66 attribute dict (int keys) into a NormalizedFrame."""
+def normalize(
+    attributes: dict[int, Any], metering: dict[int, Any] | None = None
+) -> NormalizedFrame:
+    """Normalize raw attribute dicts into a NormalizedFrame.
+
+    `attributes` are the 0xFF66 manufacturer cluster attributes (int keys);
+    `metering` are the optional Metering cluster (0x0702) attributes, which
+    carry the energy indexes and (history mode) PTEC.
+    """
     mode = detect_mode(attributes)
     frame = NormalizedFrame(mode=mode, raw_attributes=dict(attributes))
 
@@ -208,13 +285,19 @@ def normalize(attributes: dict[int, Any]) -> NormalizedFrame:
             value = _attr_int(attributes, attr_id)
             if value is not None:
                 frame.indexes_wh[name] = value
+        if metering:
+            frame.indexes_wh.update(parse_metering_indexes(metering, mode))
     elif mode is TicMode.HISTORIQUE:
         frame.tariff_label = _attr_str(attributes, ATTR_TARIFF_OPTION)
         frame.tomorrow_color = parse_color_text(
             _attr_str(attributes, ATTR_TOMORROW_COLOR)
         )
-        # Today's color is NOT present in a single history-mode frame:
-        # the integration derives it from yesterday's persisted DEMAIN
-        # or falls back to the RTE calendar (phase 2).
-        frame.today_color = None
+        if metering:
+            # PTEC (0x0702/0x0020) gives today's period + color directly.
+            frame.current_period, frame.today_color = parse_ptec(
+                _attr_str(metering, ATTR_METERING_PTEC)
+            )
+            frame.indexes_wh.update(parse_metering_indexes(metering, mode))
+        # Fallback when PTEC is unavailable: today's color from yesterday's
+        # persisted DEMAIN or the RTE calendar (phase 2).
     return frame
