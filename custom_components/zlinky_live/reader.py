@@ -109,9 +109,17 @@ class ZLinkyReader:
                 hex(cluster_id),
                 sorted(result[1]),
             )
-        return {
+        values = {
             attr_id: value for attr_id, value in success.items() if value is not None
         }
+        # Field-diagnosis aid: raw meter answers only (no network key
+        # material), safe to paste from the HA log viewer.
+        _LOGGER.debug(
+            "cluster %s read: %s",
+            hex(cluster_id),
+            {hex(k): v for k, v in values.items()},
+        )
+        return values
 
     def _store(self, cluster_id: int) -> dict[int, Any] | None:
         if cluster_id == teleinfo.MANUFACTURER_CLUSTER_ID:
@@ -126,11 +134,22 @@ class ZLinkyReader:
         """Normalize the current stores; None when nothing is known yet."""
         if not (self._manufacturer or self._metering or self._electrical):
             return None
-        return teleinfo.normalize(
+        frame = teleinfo.normalize(
             self._manufacturer,
             metering=self._metering or None,
             electrical=self._electrical or None,
         )
+        _LOGGER.debug(
+            "frame: mode=%s today=%s tomorrow=%s period=%s power=%s "
+            "manufacturer_attrs=%s",
+            frame.mode.value,
+            frame.today_color,
+            frame.tomorrow_color,
+            frame.current_period,
+            frame.apparent_power_va,
+            sorted(hex(k) for k in self._manufacturer),
+        )
+        return frame
 
     async def _poll(
         self, reads: list[tuple[int, list[int]]]
@@ -183,6 +202,9 @@ class ZLinkyReader:
         store = self._store(cluster_id)
         if store is None:
             return None
+        _LOGGER.debug(
+            "event: cluster %s attr %s = %r", hex(cluster_id), hex(attr_id), value
+        )
         store[attr_id] = value
         return self._frame()
 
