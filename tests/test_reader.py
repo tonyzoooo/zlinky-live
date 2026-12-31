@@ -13,11 +13,31 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 
 class FakeCluster:
-    """Duck-typed zigpy cluster returning canned attribute values."""
+    """Duck-typed zigpy cluster returning canned attribute values.
+
+    Mimics zigpy >= 2.0: read_attributes returns a (success, failure) tuple.
+    """
 
     def __init__(self, values: dict[int, Any], error: Exception | None = None) -> None:
         self._values = values
         self.error = error
+
+    async def read_attributes(
+        self, attributes: list[int], allow_cache: bool = False
+    ) -> tuple[dict[int, Any], dict[int, Any]]:
+        if self.error is not None:
+            raise self.error
+        success = {
+            attr: self._values[attr] for attr in attributes if attr in self._values
+        }
+        failure = {
+            attr: "UNSUPPORTED" for attr in attributes if attr not in self._values
+        }
+        return success, failure
+
+
+class LegacyFakeCluster(FakeCluster):
+    """Pre-2.0 zigpy shape: read_attributes returns a plain dict."""
 
     async def read_attributes(
         self, attributes: list[int], allow_cache: bool = False
@@ -31,7 +51,9 @@ def _load_fixture(name: str) -> dict:
     return json.loads((FIXTURES / name).read_text())
 
 
-def _history_clusters(ff66_error: Exception | None = None) -> dict[int, FakeCluster]:
+def _history_clusters(
+    ff66_error: Exception | None = None, cluster_cls: type = FakeCluster
+) -> dict[int, FakeCluster]:
     fixture = _load_fixture("historique_tempo_example.json")
     ff66 = {int(k, 16): v for k, v in fixture["attributes"].items()}
     metering = {
@@ -44,9 +66,9 @@ def _history_clusters(ff66_error: Exception | None = None) -> dict[int, FakeClus
         0x010A: 600006,  # BBRHPJR
     }
     return {
-        teleinfo.MANUFACTURER_CLUSTER_ID: FakeCluster(ff66, ff66_error),
-        teleinfo.METERING_CLUSTER_ID: FakeCluster(metering),
-        teleinfo.ELECTRICAL_MEASUREMENT_CLUSTER_ID: FakeCluster({0x050F: 190}),
+        teleinfo.MANUFACTURER_CLUSTER_ID: cluster_cls(ff66, ff66_error),
+        teleinfo.METERING_CLUSTER_ID: cluster_cls(metering),
+        teleinfo.ELECTRICAL_MEASUREMENT_CLUSTER_ID: cluster_cls({0x050F: 190}),
     }
 
 
@@ -60,6 +82,16 @@ def test_poll_once_history_frame():
     assert frame.tariff_label == "BBR"
     assert frame.indexes_wh["BBRHCJB"] == 1000001
     assert frame.indexes_wh["BBRHPJR"] == 600006
+    assert frame.apparent_power_va == 190
+
+
+def test_poll_once_accepts_legacy_dict_return():
+    """Pre-2.0 zigpy returned a plain dict; that shape must keep working."""
+    clusters = _history_clusters(cluster_cls=LegacyFakeCluster)
+    frame = asyncio.run(reader.ZLinkyReader(clusters).poll_once())
+    assert frame is not None
+    assert frame.mode is teleinfo.TicMode.HISTORIQUE
+    assert frame.tomorrow_color is teleinfo.TempoColor.RED
     assert frame.apparent_power_va == 190
 
 

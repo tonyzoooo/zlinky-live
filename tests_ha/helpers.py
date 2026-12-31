@@ -10,7 +10,10 @@ FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 
 
 class FakeCluster:
-    """Duck-typed zigpy cluster returning canned attribute values."""
+    """Duck-typed zigpy cluster returning canned attribute values.
+
+    Mimics zigpy >= 2.0: read_attributes returns a (success, failure) tuple.
+    """
 
     def __init__(self, values: dict[int, Any], error: Exception | None = None) -> None:
         self._values = values
@@ -18,10 +21,16 @@ class FakeCluster:
 
     async def read_attributes(
         self, attributes: list[int], allow_cache: bool = False
-    ) -> dict[int, Any]:
+    ) -> tuple[dict[int, Any], dict[int, Any]]:
         if self.error is not None:
             raise self.error
-        return {attr: self._values[attr] for attr in attributes if attr in self._values}
+        success = {
+            attr: self._values[attr] for attr in attributes if attr in self._values
+        }
+        failure = {
+            attr: "UNSUPPORTED" for attr in attributes if attr not in self._values
+        }
+        return success, failure
 
 
 def load_fixture(name: str) -> dict:

@@ -1,8 +1,10 @@
 """Polling reader for the ZLinky's zigpy clusters.
 
 Pure module (no Home Assistant imports): operates on duck-typed clusters
-exposing `async read_attributes(list[int]) -> dict[int, Any]`, which matches
-zigpy's Cluster API. The HA glue (zha_access.py) provides the clusters.
+exposing `async read_attributes(list[int])`, which matches zigpy's Cluster
+API. zigpy >= 2.0 returns a `(success, failure)` tuple of dicts; older
+versions returned a plain dict — both shapes are accepted. The HA glue
+(zha_access.py) provides the clusters.
 
 Polling (rather than event subscription) is a deliberate phase-1 choice:
 it is version-robust and tolerates the ZLinky v2 firmware's read errors —
@@ -49,7 +51,7 @@ class ClusterLike(Protocol):
 
     async def read_attributes(
         self, attributes: list[int], allow_cache: bool = False
-    ) -> dict[int, Any]: ...
+    ) -> dict[int, Any] | tuple[dict[int, Any], dict[int, Any]]: ...
 
 
 class ZLinkyReader:
@@ -71,8 +73,17 @@ class ZLinkyReader:
         except Exception as err:  # v2 firmware read errors are expected
             _LOGGER.warning("read failed on cluster %s: %s", hex(cluster_id), err)
             return {}
+        # zigpy >= 2.0 returns (success, failure); older versions a plain dict.
+        # Failed/unsupported attributes are expected (mode-dependent attrs).
+        success = result[0] if isinstance(result, tuple) else result
+        if isinstance(result, tuple) and result[1]:
+            _LOGGER.debug(
+                "unsupported attributes on cluster %s: %s",
+                hex(cluster_id),
+                sorted(result[1]),
+            )
         return {
-            attr_id: value for attr_id, value in result.items() if value is not None
+            attr_id: value for attr_id, value in success.items() if value is not None
         }
 
     async def poll_once(self) -> teleinfo.NormalizedFrame | None:

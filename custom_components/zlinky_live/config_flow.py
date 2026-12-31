@@ -24,7 +24,7 @@ def _zlinky_devices(hass: HomeAssistant) -> dict[str, str]:
     registry = dr.async_get(hass)
     return {
         device.id: device.name_by_user or device.name or device.id
-        for device in registry.devices.values()
+        for device in registry.devices
         if device.manufacturer == LIXEE_MANUFACTURER and is_zlinky_model(device.model)
     }
 
