@@ -46,8 +46,23 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up the Tempo calendar from a config entry."""
+    """Set up the Tempo calendar from a config entry.
+
+    Only created for Tempo contracts: on Base or HP/HC setups the
+    calendar would stay empty and only confuse. The first refresh has
+    already run, so the frame usually knows the tariff; a Tempo meter
+    whose colors all fail to read at setup gets the calendar after the
+    next reload.
+    """
     runtime = entry.runtime_data
+    frame = runtime.coordinator.data
+    is_tempo = frame is not None and (
+        frame.today_color is not None
+        or frame.tomorrow_color is not None
+        or (frame.tariff_label or "").upper().startswith("BBR")
+    )
+    if not is_tempo:
+        return
     async_add_entities(
         [ZLinkyTempoCalendar(runtime.coordinator, runtime.ieee, runtime.rte_days)]
     )

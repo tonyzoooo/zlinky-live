@@ -88,3 +88,25 @@ async def test_calendar_and_day_counters(hass, enable_custom_integrations, monke
     assert state.state == "on"
     assert state.attributes["message"] == "Tempo blue day"
     assert state.attributes["all_day"] is True
+
+
+async def test_no_calendar_for_non_tempo_contract(
+    hass, enable_custom_integrations, monkeypatch
+):
+    """A BASE history contract gets no empty Tempo calendar."""
+    clusters = history_clusters()
+    # OPTARIF becomes BASE, PTEC loses its Tempo color suffix and the
+    # meter exposes no DEMAIN tomorrow color.
+    clusters[0xFF66]._values[0x0000] = "BASE"
+    clusters[0xFF66]._values.pop(0x0001, None)
+    clusters[0x0702]._values[0x0020] = "BASE"
+    monkeypatch.setattr(zha_access, "get_clusters", lambda hass, ieee: clusters)
+    entry = await _make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        Platform.CALENDAR, DOMAIN, f"{ZLINKY_IEEE}_tempo_calendar"
+    )
+    assert entity_id is None

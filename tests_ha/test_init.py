@@ -371,3 +371,38 @@ async def test_price_sensor_absent_when_disabled(
     frame = entry.runtime_data.coordinator.data
     assert frame.price_eur_kwh is None
     assert frame.subscription_eur_year is None
+
+
+async def test_setup_does_not_block_on_slow_rte(
+    hass, enable_custom_integrations, monkeypatch
+):
+    """Setup completes while the initial RTE fetch is still pending."""
+    import asyncio as _asyncio
+
+    gate = _asyncio.Event()
+
+    class SlowRteClient:
+        def __init__(self, client_id, client_secret, fetch):
+            pass
+
+        async def async_get_calendars(self, start, end):
+            await gate.wait()
+            return []
+
+    monkeypatch.setattr(rte_module, "RteClient", SlowRteClient)
+    monkeypatch.setattr(
+        zha_access, "get_clusters", lambda hass, ieee: history_clusters()
+    )
+    entry = await _make_entry(
+        hass,
+        options={
+            "rte_enabled": True,
+            "rte_client_id": "id",
+            "rte_client_secret": "secret",
+        },
+    )
+    # Without the background-task fix this await would hang on the gate.
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    gate.set()
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED

@@ -276,15 +276,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise
 
     if rte_client is not None:
-        # Initial fetch after the first refresh so setup never blocks on
-        # the external API; failures only log a warning.
-        await _async_refresh_rte()
+        # Initial fetch runs as a background task so setup never blocks
+        # on the external API; failures only log a warning.
+        entry.async_create_background_task(
+            hass, _async_refresh_rte(), "zlinky_live_rte_initial_fetch"
+        )
         cleanup.append(
             async_track_time_interval(hass, _async_refresh_rte, RTE_REFRESH_INTERVAL)
         )
 
     if price_book is not None:
-        await _async_load_prices()
+        entry.async_create_background_task(
+            hass, _async_load_prices(), "zlinky_live_price_initial_fetch"
+        )
         cleanup.append(
             async_track_time_interval(hass, _async_load_prices, PRICE_REFRESH_INTERVAL)
         )
@@ -294,7 +298,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-        """Reload the entry when the RTE options change."""
+        """Reload the entry when any option changes."""
         await hass.config_entries.async_reload(entry.entry_id)
 
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
