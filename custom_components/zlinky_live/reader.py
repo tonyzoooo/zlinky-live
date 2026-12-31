@@ -37,6 +37,7 @@ MANUFACTURER_ATTRS = [
     teleinfo.ATTR_TOMORROW_COLOR,
     teleinfo.ATTR_TARIFF_PERIOD,
     teleinfo.ATTR_POWER_EXCEEDANCE,
+    teleinfo.ATTR_LINKY_STATUS,
     teleinfo.ATTR_LINKY_MODE,
     teleinfo.ATTR_LTARF,
     teleinfo.ATTR_NTARF,

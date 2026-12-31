@@ -336,6 +336,7 @@ class NormalizedFrame:
     price_eur_kwh: float | None = None  # current TTC price, set by the price layer
     subscription_eur_year: float | None = None  # yearly subscription TTC, price layer
     power_exceedance_va: int | None = None  # history ADPS warning value
+    linky_status: str | None = None  # MOTDETAT raw status word (from v13)
 
 
 def normalize(
@@ -413,6 +414,12 @@ def normalize(
     value = _attr_int(attributes, ATTR_POWER_EXCEEDANCE)
     if value is not None:
         frame.power_exceedance_va = value
+
+    # MOTDETAT (from v13): raw 6-char Linky status word, exposed as-is
+    # (bit semantics not interpreted).
+    status = _attr_str(attributes, ATTR_LINKY_STATUS)
+    if status:
+        frame.linky_status = status
 
     if electrical:
         value = _attr_int(electrical, ATTR_APPARENT_POWER)

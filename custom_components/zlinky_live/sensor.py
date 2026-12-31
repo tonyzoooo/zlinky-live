@@ -151,6 +151,13 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda frame: frame.power_exceedance_va,
     ),
+    ZLinkySensorEntityDescription(
+        key="linky_status",
+        name="Linky status",
+        icon="mdi:list-status",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda frame: frame.linky_status,
+    ),
 )
 
 
