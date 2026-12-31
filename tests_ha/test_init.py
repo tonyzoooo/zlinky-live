@@ -80,8 +80,8 @@ async def test_setup_creates_coordinator_and_sensors(
         assert state.state == expected, key
 
     expected_icons = {
-        "today_color": "mdi:thumb-up",  # blue day = good day
-        "tomorrow_color": "mdi:alert-outline",  # red day tomorrow
+        "today_color": "mdi:emoticon-happy",  # blue day = good day
+        "tomorrow_color": "mdi:emoticon-sad-outline",  # red day tomorrow
         "current_period": "mdi:weather-night",  # HC
         "tic_mode": "mdi:information-outline",
     }

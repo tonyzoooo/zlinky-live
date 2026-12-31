@@ -3,6 +3,7 @@
 ZLinky Live is a Home Assistant custom integration for Linky electricity meters, read through the [LiXee ZLinky_TIC](https://github.com/fairecasoimeme/Zlinky_TIC) Zigbee teleinfo gateway.
 
 - Reads the meter through **ZHA** (LiXee manufacturer cluster `0xFF66`) - no Zigbee2MQTT needed.
+- **Developed and validated on the ZLinky_TIC v2** hardware (history mode, Tempo contract). v1 units report the same model string and are matched by prefix, but only v2 has been confirmed on real hardware.
 - **Any tariff contract**: Base, Heures Creuses / Heures Pleines, Tempo - consumption is normalized the same way for all of them, in both TIC modes (history-mode indexes are disambiguated by the OPTARIF label: BASE, HCHC/HCHP, EJPHN/EJPHPM, BBRx).
 - **Both TIC modes supported** (`historique` and `standard`), normalized into the same entities.
 - **EDF Tempo** (when subscribed): colors from the meter itself (today/tomorrow, works offline), plus tomorrow's color fallback, full season calendar history and day counters via the RTE Tempo API (optional).
@@ -10,7 +11,7 @@ ZLinky Live is a Home Assistant custom integration for Linky electricity meters,
 
 ## Status
 
-**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0; current release is v0.8.6.**
+**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0; current release is v0.8.7.**
 Config flow (v1/v2 device picker), ZHA access layer, hybrid polling and the
 sensors are implemented, tested and confirmed working against the real
 meter: 149 pure-venv tests + 33 HA-venv tests (`make test` / `make test-ha`).

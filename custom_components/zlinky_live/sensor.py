@@ -51,17 +51,18 @@ class ZLinkySensorEntityDescription(SensorEntityDescription):
     requires_option: str | None = None
 
 
-# Tempo color icons: good / neutral / bad day. Today uses solid icons,
-# tomorrow the outline variants.
+# Tempo color icons: a blue day is a good (cheap) day, white neutral,
+# red a bad (expensive) one. Today uses solid icons, tomorrow the
+# outline variants.
 _TODAY_COLOR_ICONS = {
-    "blue": "mdi:thumb-up",
-    "white": "mdi:minus-circle",
-    "red": "mdi:alert",
+    "blue": "mdi:emoticon-happy",
+    "white": "mdi:emoticon-neutral",
+    "red": "mdi:emoticon-sad",
 }
 _TOMORROW_COLOR_ICONS = {
-    "blue": "mdi:thumb-up-outline",
-    "white": "mdi:minus-circle-outline",
-    "red": "mdi:alert-outline",
+    "blue": "mdi:emoticon-happy-outline",
+    "white": "mdi:emoticon-neutral-outline",
+    "red": "mdi:emoticon-sad-outline",
 }
 
 SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
@@ -104,17 +105,18 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
     ZLinkySensorEntityDescription(
         key="tempo_coherence",
         name="Tempo coherence",
-        icon="mdi:scale-balance",
+        icon="mdi:help-circle-outline",
         device_class=SensorDeviceClass.ENUM,
         options=["ok", "mismatch", "unknown"],
         value_fn=lambda frame: frame.coherence or "unknown",
+        state_icons={"ok": "mdi:check-circle", "mismatch": "mdi:alert-circle"},
         entity_category=EntityCategory.DIAGNOSTIC,
         requires_option="rte_enabled",
     ),
     ZLinkySensorEntityDescription(
         key="red_days_remaining",
         name="Red days remaining",
-        icon="mdi:alert-outline",
+        icon="mdi:emoticon-sad-outline",
         native_unit_of_measurement="days",
         value_fn=lambda frame: (frame.days_remaining or {}).get("red"),
         requires_option="rte_enabled",
@@ -122,7 +124,7 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
     ZLinkySensorEntityDescription(
         key="white_days_remaining",
         name="White days remaining",
-        icon="mdi:minus-circle-outline",
+        icon="mdi:emoticon-neutral-outline",
         native_unit_of_measurement="days",
         value_fn=lambda frame: (frame.days_remaining or {}).get("white"),
         requires_option="rte_enabled",
@@ -130,7 +132,7 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
     ZLinkySensorEntityDescription(
         key="blue_days_remaining",
         name="Blue days remaining",
-        icon="mdi:thumb-up-outline",
+        icon="mdi:emoticon-happy-outline",
         native_unit_of_measurement="days",
         value_fn=lambda frame: (frame.days_remaining or {}).get("blue"),
         requires_option="rte_enabled",
@@ -147,7 +149,7 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
     ZLinkySensorEntityDescription(
         key="subscription_price",
         name="Subscription price",
-        icon="mdi:file-document-outline",
+        icon="mdi:repeat",
         native_unit_of_measurement="EUR/year",
         suggested_display_precision=2,
         value_fn=lambda frame: frame.subscription_eur_year,
@@ -164,7 +166,7 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
     ZLinkySensorEntityDescription(
         key="linky_status",
         name="Linky status",
-        icon="mdi:list-status",
+        icon="mdi:flag-outline",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda frame: frame.linky_status,
     ),
