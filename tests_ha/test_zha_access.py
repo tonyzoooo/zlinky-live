@@ -1,4 +1,4 @@
-"""Tests for the ZHA access glue — run with the HA venv (`make test-ha`)."""
+"""Tests for the ZHA access glue - run with the HA venv (`make test-ha`)."""
 
 from __future__ import annotations
 

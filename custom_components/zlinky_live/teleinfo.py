@@ -16,7 +16,9 @@ confirmed against a real meter running in standard mode.
 
 from __future__ import annotations
 
+import calendar
 from dataclasses import dataclass, field
+from datetime import date
 from enum import Enum
 from typing import Any
 
@@ -153,7 +155,7 @@ def _attr_str(attributes: dict[int, Any], attr_id: int) -> str | None:
 def _ptec_history_signal(metering: dict[int, Any]) -> bool:
     """True when the metering cluster carries a history-mode PTEC label.
 
-    PTEC only exists in history mode, so it is a decisive signal — the v2
+    PTEC only exists in history mode, so it is a decisive signal - the v2
     firmware answers standard-mode attributes too, which makes plain field
     presence ambiguous.
     """
@@ -169,7 +171,7 @@ def _has_values(attributes: dict[int, Any], attr_ids) -> bool:
     """True when any of `attr_ids` holds a meaningful value.
 
     The v2 firmware answers the other mode's attributes with zeros, empty
-    strings or null bytes — those must not count as presence signals.
+    strings or null bytes - those must not count as presence signals.
     """
     for attr_id in attr_ids:
         value = attributes.get(attr_id)
@@ -303,6 +305,7 @@ class NormalizedFrame:
     # Set by the integration layer when RTE data is merged in.
     tomorrow_color_source: str | None = None  # "meter" or "rte"
     coherence: str | None = None  # "ok" | "mismatch" (meter vs RTE today color)
+    days_remaining: dict[str, int] | None = None  # red/white/blue season quotas
 
 
 def normalize(
@@ -368,3 +371,37 @@ def normalize(
         if value is not None:
             frame.apparent_power_va = value
     return frame
+
+
+# --- Tempo season quotas (EDF Tempo contract, season runs Sep 1 to Aug 31) ---
+
+
+def season_start(today: date) -> date:
+    """Start of the Tempo season containing `today` (September 1)."""
+    year = today.year if today.month >= 9 else today.year - 1
+    return date(year, 9, 1)
+
+
+def blue_day_quota(start: date) -> int:
+    """Blue days per season: 301 when the season contains a Feb 29, else 300."""
+    return 301 if calendar.isleap(start.year + 1) else 300
+
+
+def days_remaining(days: dict[date, TempoColor], today: date) -> dict[str, int] | None:
+    """Remaining red/white/blue days for the current season.
+
+    Returns None when the season history in `days` is incomplete (every day
+    from the season start up to yesterday must be present), because the
+    counters would otherwise be wrong.
+    """
+    start = season_start(today)
+    expected = (today - start).days
+    present = sum(1 for day in days if start <= day < today)
+    if present < expected:
+        return None
+    elapsed = {"red": 0, "white": 0, "blue": 0}
+    for day, color in days.items():
+        if start <= day < today:
+            elapsed[color.value] += 1
+    quotas = {"red": 22, "white": 43, "blue": blue_day_quota(start)}
+    return {name: max(quota - elapsed[name], 0) for name, quota in quotas.items()}

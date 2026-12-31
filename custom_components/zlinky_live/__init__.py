@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
 from .const import DOMAIN, PLATFORMS
@@ -32,6 +32,8 @@ class ZLinkyRuntimeData:
     coordinator: DataUpdateCoordinator[teleinfo.NormalizedFrame]
     ieee: str
     cleanup: list[Callable[[], None]] = field(default_factory=list)
+    # Shared with the calendar platform; mutated in place on RTE refreshes.
+    rte_days: dict[date, teleinfo.TempoColor] = field(default_factory=dict)
 
 
 def _zha_ieee_from_device(hass: HomeAssistant, device_id: str) -> str | None:
@@ -56,7 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         UpdateFailed,
     )
 
-    from . import zha_access
+    from . import teleinfo, zha_access
     from .reader import ZLinkyReader
     from .rte import RteClient, RteError
 
@@ -101,7 +103,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # cross-checks today's color against the meter.
     from homeassistant.util import dt as dt_util
 
-    rte_days: dict[Any, Any] = {}
+    rte_days: dict[date, teleinfo.TempoColor] = {}
+    rte_counters: dict[str, int] | None = None
     rte_client: RteClient | None = None
     if entry.options.get("rte_enabled"):
         client_id = str(entry.options.get("rte_client_id", ""))
@@ -143,6 +146,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             frame.tomorrow_color_source = "meter"
         if rte_today is not None and frame.today_color is not None:
             frame.coherence = "ok" if frame.today_color is rte_today else "mismatch"
+        if rte_counters:
+            frame.days_remaining = dict(rte_counters)
         if frame.coherence != last_coherence:
             if frame.coherence == "mismatch":
                 _LOGGER.warning(
@@ -181,18 +186,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     async def _async_refresh_rte(now: Any = None) -> None:
+        nonlocal rte_counters
         if rte_client is None:
             return
         today = dt_util.now().date()
         try:
+            # Full season range so the day counters can be computed.
             days = await rte_client.async_get_calendars(
-                today, today + timedelta(days=RTE_FORECAST_DAYS)
+                teleinfo.season_start(today),
+                today + timedelta(days=RTE_FORECAST_DAYS),
             )
-        except RteError as err:
-            _LOGGER.warning("RTE Tempo fetch failed: %s", err)
-            return
+        except RteError:
+            # The API may reject past dates: fall back to the forecast window
+            # (counters then stay unknown, the forecast still works).
+            try:
+                days = await rte_client.async_get_calendars(
+                    today, today + timedelta(days=RTE_FORECAST_DAYS)
+                )
+            except RteError as err:
+                _LOGGER.warning("RTE Tempo fetch failed: %s", err)
+                return
         rte_days.clear()
         rte_days.update({day.date: day.color for day in days})
+        rte_counters = teleinfo.days_remaining(rte_days, today)
         if coordinator.data is not None:
             _push(coordinator.data)
 
@@ -213,7 +229,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
 
     entry.runtime_data = ZLinkyRuntimeData(
-        coordinator=coordinator, ieee=ieee, cleanup=cleanup
+        coordinator=coordinator, ieee=ieee, cleanup=cleanup, rte_days=rte_days
     )
 
     async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:

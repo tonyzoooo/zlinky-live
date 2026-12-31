@@ -6,10 +6,10 @@ in the plain-pytest test suite (loaded by path in tests/conftest.py).
 
 DOMAIN = "zlinky_live"
 
-# Platforms will grow in later phases (calendar, binary_sensor, ...).
-PLATFORMS: list[str] = ["sensor"]
+# Platforms will grow in later phases (binary_sensor, ...).
+PLATFORMS: list[str] = ["sensor", "calendar"]
 
-# ZHA device matching (LiXee ZLinky_TIC — v1 and v2 hardware report the
+# ZHA device matching (LiXee ZLinky_TIC - v1 and v2 hardware report the
 # same model string; prefix matching covers future revisions).
 LIXEE_MANUFACTURER = "LiXee"
 ZLINKY_MODEL = "ZLinky_TIC"

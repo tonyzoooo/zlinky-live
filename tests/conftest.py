@@ -3,7 +3,7 @@
 HA-dependent modules cannot be imported in the pure venv (homeassistant
 is not installed there), so pure modules are loaded by file path. The
 repo root is added to sys.path so `custom_components.zlinky_live` is
-importable as a package — its __init__ is deliberately HA-import-free.
+importable as a package - its __init__ is deliberately HA-import-free.
 """
 
 from __future__ import annotations

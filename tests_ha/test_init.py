@@ -1,4 +1,4 @@
-"""Tests for the integration setup wiring — run with `make test-ha`."""
+"""Tests for the integration setup wiring - run with `make test-ha`."""
 
 from __future__ import annotations
 

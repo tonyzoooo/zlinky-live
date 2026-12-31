@@ -3,7 +3,7 @@
 Pure module (no Home Assistant imports): operates on duck-typed clusters
 exposing `async read_attributes(list[int])`, which matches zigpy's Cluster
 API. zigpy >= 2.0 returns a `(success, failure)` tuple of dicts; older
-versions returned a plain dict — both shapes are accepted. The HA glue
+versions returned a plain dict - both shapes are accepted. The HA glue
 (zha_access.py) provides the clusters.
 
 Hybrid polling: fast-changing attributes (PTEC, apparent power) are polled
@@ -128,7 +128,7 @@ class ZLinkyReader:
 
         Required for metering attr 0x0020 (PTEC): zigpy's standard Metering
         cluster defines that ID as `active_register_tier_delivered` (an
-        enum), but the ZLinky firmware sends a PTEC string there — the typed
+        enum), but the ZLinky firmware sends a PTEC string there - the typed
         read dies with `KeyError: 'HPJB'`. The raw read deserializes by the
         wire type byte, so the string survives. Falls back to the typed
         read on clusters without `read_attributes_raw`.

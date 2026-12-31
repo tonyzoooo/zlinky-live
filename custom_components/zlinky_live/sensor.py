@@ -106,6 +106,27 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         value_fn=lambda frame: frame.coherence or "unknown",
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
+    ZLinkySensorEntityDescription(
+        key="red_days_remaining",
+        name="Red days remaining",
+        icon="mdi:alert-outline",
+        native_unit_of_measurement="days",
+        value_fn=lambda frame: (frame.days_remaining or {}).get("red"),
+    ),
+    ZLinkySensorEntityDescription(
+        key="white_days_remaining",
+        name="White days remaining",
+        icon="mdi:minus-circle-outline",
+        native_unit_of_measurement="days",
+        value_fn=lambda frame: (frame.days_remaining or {}).get("white"),
+    ),
+    ZLinkySensorEntityDescription(
+        key="blue_days_remaining",
+        name="Blue days remaining",
+        icon="mdi:thumb-up-outline",
+        native_unit_of_measurement="days",
+        value_fn=lambda frame: (frame.days_remaining or {}).get("blue"),
+    ),
 )
 
 

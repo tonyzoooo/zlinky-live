@@ -9,11 +9,11 @@ from __future__ import annotations
 # Synthetic example index values (Wh).
 EXAMPLE_METERING_ATTRS = {
     0x0100: 1000001,  # BBRHCJB
-    0x0102: 2000002,  # BBRHPJB — 2,000.002 kWh
-    0x0104: 300003,  # BBRHCJW — 300.003 kWh
-    0x0106: 400004,  # BBRHPJW — 400.004 kWh
-    0x0108: 500005,  # BBRHCJR — 500.005 kWh
-    0x010A: 600006,  # BBRHPJR — 600.006 kWh
+    0x0102: 2000002,  # BBRHPJB - 2,000.002 kWh
+    0x0104: 300003,  # BBRHCJW - 300.003 kWh
+    0x0106: 400004,  # BBRHPJW - 400.004 kWh
+    0x0108: 500005,  # BBRHCJR - 500.005 kWh
+    0x010A: 600006,  # BBRHPJR - 600.006 kWh
 }
 
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import pytest
 
 # --- mode detection -------------------------------------------------------
@@ -87,6 +89,42 @@ def test_normalize_base_contract_index(teleinfo):
     assert frame.mode is teleinfo.TicMode.HISTORIQUE
     assert frame.tariff_label == "BASE"
     assert frame.indexes_wh == {"BASE": 123456}
+
+
+# --- Tempo season quotas ---------------------------------------------------
+
+
+def test_season_start(teleinfo):
+    assert teleinfo.season_start(date(2027, 1, 15)) == date(2026, 9, 1)
+    assert teleinfo.season_start(date(2026, 9, 1)) == date(2026, 9, 1)
+    assert teleinfo.season_start(date(2026, 8, 31)) == date(2025, 9, 1)
+
+
+def test_blue_day_quota(teleinfo):
+    assert teleinfo.blue_day_quota(date(2025, 9, 1)) == 300  # 2026 not leap
+    assert teleinfo.blue_day_quota(date(2027, 9, 1)) == 301  # 2028 is leap
+
+
+def test_days_remaining_complete_season(teleinfo):
+    today = date(2026, 12, 31)
+    start = teleinfo.season_start(today)
+    days = {}
+    day = start
+    while day < today:
+        days[day] = teleinfo.TempoColor.BLUE
+        day += timedelta(days=1)
+    days[today] = teleinfo.TempoColor.RED  # today is not counted as elapsed
+    remaining = teleinfo.days_remaining(days, today)
+    assert remaining is not None
+    assert remaining["red"] == 22
+    assert remaining["white"] == 43
+    assert remaining["blue"] == 300 - (today - start).days
+
+
+def test_days_remaining_incomplete_season_returns_none(teleinfo):
+    today = date(2026, 12, 31)
+    days = {today: teleinfo.TempoColor.BLUE}  # no season history
+    assert teleinfo.days_remaining(days, today) is None
 
 
 # --- color / period text parsing ------------------------------------------

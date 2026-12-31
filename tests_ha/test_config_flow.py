@@ -1,4 +1,4 @@
-"""Config flow tests — run with the HA venv (`make test-ha`)."""
+"""Config flow tests - run with the HA venv (`make test-ha`)."""
 
 from __future__ import annotations
 
