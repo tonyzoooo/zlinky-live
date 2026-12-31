@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-INTEGRATION_DIR = ROOT / "custom_components" / "zlinky_tempo"
+INTEGRATION_DIR = ROOT / "custom_components" / "zlinky_live"
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
 
@@ -29,17 +29,17 @@ def load_module(module_name: str, path: Path):
 
 @pytest.fixture(scope="session")
 def teleinfo():
-    return load_module("zlinky_tempo_teleinfo", INTEGRATION_DIR / "teleinfo.py")
+    return load_module("zlinky_live_teleinfo", INTEGRATION_DIR / "teleinfo.py")
 
 
 @pytest.fixture(scope="session")
 def const():
-    return load_module("zlinky_tempo_const", INTEGRATION_DIR / "const.py")
+    return load_module("zlinky_live_const", INTEGRATION_DIR / "const.py")
 
 
 @pytest.fixture(scope="session")
 def log_parser():
-    return load_module("zlinky_tempo_log_parser", ROOT / "scripts" / "parse_zha_log.py")
+    return load_module("zlinky_live_log_parser", ROOT / "scripts" / "parse_zha_log.py")
 
 
 def load_fixture(name: str) -> dict:
@@ -54,3 +54,8 @@ def historique_fixture():
 @pytest.fixture(scope="session")
 def standard_fixture():
     return load_fixture("standard_tempo_example.json")
+
+
+@pytest.fixture(scope="session")
+def base_fixture():
+    return load_fixture("base_historique_example.json")

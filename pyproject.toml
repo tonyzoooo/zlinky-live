@@ -1,7 +1,7 @@
 [project]
-name = "zlinky-tempo"
+name = "zlinky-live"
 version = "0.1.0"
-description = "Home Assistant integration for the LiXee ZLinky_TIC with EDF Tempo support"
+description = "Home Assistant integration for the LiXee ZLinky_TIC — Linky consumption for any tariff, with EDF Tempo colors and forecast"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 

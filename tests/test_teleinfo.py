@@ -131,3 +131,13 @@ def test_attributes_from_json(teleinfo):
         0x0203: 42,
     }
     assert teleinfo.attributes_from_json({1: "x"}) == {1: "x"}
+
+
+def test_normalize_base_contract_fixture(teleinfo, base_fixture):
+    """Non-Tempo contracts normalize too, simply without colors."""
+    frame = teleinfo.normalize(teleinfo.attributes_from_json(base_fixture["attributes"]))
+    assert frame.mode is teleinfo.TicMode.HISTORIQUE
+    assert frame.tariff_label == "BASE"
+    assert frame.today_color is None
+    assert frame.tomorrow_color is None
+    assert frame.current_period is None

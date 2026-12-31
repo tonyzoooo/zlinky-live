@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-INTEGRATION_DIR = ROOT / "custom_components" / "zlinky_tempo"
+INTEGRATION_DIR = ROOT / "custom_components" / "zlinky_live"
 
 
 def _load(path: Path) -> dict:
@@ -24,13 +24,13 @@ def _key_set(obj, prefix: str = "") -> set[str]:
 
 def test_manifest_is_valid():
     manifest = _load(INTEGRATION_DIR / "manifest.json")
-    assert manifest["domain"] == "zlinky_tempo"
+    assert manifest["domain"] == "zlinky_live"
     assert manifest["domain"] == INTEGRATION_DIR.name
     assert re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"])
     assert manifest["config_flow"] is True
     assert "zha" in manifest["dependencies"]
     assert isinstance(manifest["requirements"], list)
-    assert manifest["name"]
+    assert manifest["name"] == "ZLinky Live"
     assert manifest["documentation"].startswith("https://")
 
 
@@ -44,7 +44,7 @@ def test_const_matches_manifest(const):
 
 def test_hacs_json():
     hacs = _load(ROOT / "hacs.json")
-    assert hacs["name"]
+    assert hacs["name"] == "ZLinky Live"
     assert hacs["content_in_root"] is False
 
 

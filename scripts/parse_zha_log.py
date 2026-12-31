@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parse ZHA/zigpy debug logs into a zlinky-tempo fixture file.
+"""Parse ZHA/zigpy debug logs into a zlinky-live fixture file.
 
 Usage (from your workstation, after copying home-assistant.log off the VM):
     python3 scripts/parse_zha_log.py home-assistant.log --out tests/fixtures/capture.json

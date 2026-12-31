@@ -1,4 +1,4 @@
-"""Sensor platform for the ZLinky Tempo integration.
+"""Sensor platform for the ZLinky Live integration.
 
 Phase 0 skeleton: entity creation lands in phase 1, built on the
 normalized frames produced by teleinfo.normalize().
@@ -19,5 +19,5 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up ZLinky Tempo sensors for a config entry."""
-    _LOGGER.debug("ZLinky Tempo sensor platform loaded for entry %s", entry.entry_id)
+    """Set up ZLinky Live sensors for a config entry."""
+    _LOGGER.debug("ZLinky Live sensor platform loaded for entry %s", entry.entry_id)

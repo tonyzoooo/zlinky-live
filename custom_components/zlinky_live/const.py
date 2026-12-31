@@ -1,10 +1,10 @@
-"""Constants for the ZLinky Tempo integration.
+"""Constants for the ZLinky Live integration.
 
 Keep this module free of Home Assistant imports so it stays importable
 in the plain-pytest test suite (loaded by path in tests/conftest.py).
 """
 
-DOMAIN = "zlinky_tempo"
+DOMAIN = "zlinky_live"
 
 # Platforms will grow in later phases (calendar, binary_sensor, ...).
 PLATFORMS: list[str] = ["sensor"]

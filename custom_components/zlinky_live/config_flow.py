@@ -1,4 +1,4 @@
-"""Config flow for the ZLinky Tempo integration.
+"""Config flow for the ZLinky Live integration.
 
 Skeleton for phase 0: lets the user pick a ZLinky_TIC device already
 paired in ZHA. Will be completed and integration-tested in phase 1
@@ -29,8 +29,8 @@ def _zlinky_devices(hass: HomeAssistant) -> dict[str, str]:
     }
 
 
-class ZLinkyTempoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for ZLinky Tempo."""
+class ZLinkyLiveConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    """Handle a config flow for ZLinky Live."""
 
     VERSION = 1
 

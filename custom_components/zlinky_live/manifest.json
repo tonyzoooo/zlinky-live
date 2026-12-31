@@ -1,6 +1,6 @@
 {
-  "domain": "zlinky_tempo",
-  "name": "ZLinky Tempo",
+  "domain": "zlinky_live",
+  "name": "ZLinky Live",
   "codeowners": ["@tonyzoooo"],
   "config_flow": true,
   "dependencies": ["zha"],
