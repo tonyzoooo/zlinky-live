@@ -23,3 +23,12 @@ jobs:
         run: python -m pytest -v
       - name: Compile-check all Python modules
         run: python -m py_compile custom_components/zlinky_live/*.py scripts/*.py tests/*.py tests_ha/*.py
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: HACS validation
+        uses: hacs/action@main
+        with:
+          category: integration
