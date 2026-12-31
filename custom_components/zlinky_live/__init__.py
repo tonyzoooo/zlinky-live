@@ -60,7 +60,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     from . import teleinfo, zha_access
-    from .prices import PriceBook, PriceError, option_for_label
+    from .prices import PriceBook, PriceError, option_for_meter
     from .reader import ZLinkyReader
     from .rte import RteClient, RteError
 
@@ -155,7 +155,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         nonlocal last_coherence
         today = dt_util.now().date()
         if price_book is not None:
-            option = option_for_label(frame.tariff_label)
+            option = option_for_meter(
+                frame.tariff_label,
+                has_color=frame.today_color is not None
+                or frame.tomorrow_color is not None,
+                has_period=frame.current_period is not None,
+            )
             if option is not None:
                 frame.subscription_eur_year = price_book.subscription_for(
                     option, today, subscribed_power

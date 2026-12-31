@@ -10,10 +10,10 @@ ZLinky Live is a Home Assistant custom integration for Linky electricity meters,
 
 ## Status
 
-**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0; current release is v0.6.5.**
+**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0; current release is v0.7.0.**
 Config flow (v1/v2 device picker), ZHA access layer, hybrid polling and the
 sensors are implemented, tested and confirmed working against the real
-meter: 124 pure-venv tests + 31 HA-venv tests (`make test` / `make test-ha`).
+meter: 126 pure-venv tests + 31 HA-venv tests (`make test` / `make test-ha`).
 
 Sensors: today/tomorrow color, current period, TIC mode, Tempo coherence
 (diagnostic), per-tier energy indexes, total consumption (the v2 firmware
@@ -105,6 +105,15 @@ the synthetic example fixtures in `tests/fixtures/`.
 
 - HACS: add `https://github.com/tonyzoooo/zlinky-live` as a custom repository (integration), or
 - Manual: copy `custom_components/zlinky_live` into your HA `config/custom_components/` and restart.
+
+## Security
+
+- **No runtime dependencies**: the manifest declares none; the integration only uses Home Assistant, ZHA/zigpy and the Python standard library. A CI job fails if this ever changes.
+- **Credentials**: RTE client ID and secret are stored in Home Assistant's config entry storage (`.storage/core.config_entries`, plaintext JSON), which is standard HA practice for integration tokens. The options dialog masks the secret field. Treat the HA host as trusted; anyone with read access to its configuration can read the stored secret.
+- **Network**: all external fetches (RTE API, CRE open data) go over HTTPS. The integration makes no inbound connections.
+- **Logs**: DEBUG logs can contain meter data (indexes, IEEE address). ZHA/zigpy debug logs can contain the Zigbee network key - never share or commit raw logs; `scripts/parse_zha_log.py` documents how to scrub captures.
+- **Scans**: a weekly GitHub Actions workflow runs bandit (static analysis), pip-audit (dependency audit) and gitleaks (secret scanning) on the repository.
+- **Reporting**: open a GitHub issue for anything suspicious.
 
 ## License
 

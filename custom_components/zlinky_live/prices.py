@@ -156,6 +156,27 @@ def option_for_label(label: str | None) -> str | None:
     return None
 
 
+def option_for_meter(
+    label: str | None, has_color: bool, has_period: bool
+) -> str | None:
+    """Map meter data to a tariff option for price lookup.
+
+    The tariff label (OPTARIF in history mode, LTARF in standard mode)
+    is the primary source. Standard-mode LTARF labels like 'HP BLEUE'
+    do not map, so fall back to what the meter reports: a Tempo color
+    implies the tempo option, an HC/HP period implies hphc. Non-Tempo
+    contracts never report colors, so the color fallback is safe.
+    """
+    option = option_for_label(label)
+    if option is not None:
+        return option
+    if has_color:
+        return "tempo"
+    if has_period:
+        return "hphc"
+    return None
+
+
 class PriceBook:
     """In-memory book of regulated price grids for the three options.
 

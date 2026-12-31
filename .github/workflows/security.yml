@@ -1,0 +1,53 @@
+name: Security scans
+
+# Regular automated review of the cyber surface: static analysis,
+# dependency audit, secret scanning and the runtime-dependency guarantee.
+# Runs weekly and on every push to main; can also be triggered manually.
+
+on:
+  schedule:
+    - cron: "0 9 * * 1" # Mondays 09:00 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  bandit:
+    name: Static analysis (bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install bandit
+        run: pip install bandit
+      - name: Run bandit (medium severity and above)
+        run: bandit -r custom_components scripts -ll
+
+  pip-audit:
+    name: Dependency audit (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install pip-audit
+        run: pip install pip-audit
+      - name: Audit pinned dev requirements
+        run: pip-audit -r requirements-dev.txt
+      - name: Verify the integration has no runtime dependencies
+        run: |
+          python3 -c "import json; m = json.load(open('custom_components/zlinky_live/manifest.json')); assert m.get('requirements', []) == [], m.get('requirements')"
+
+  gitleaks:
+    name: Secret scanning (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

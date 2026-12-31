@@ -507,3 +507,27 @@ def test_empty_parse_on_first_load_raises_when_nothing_available():
     with pytest.raises(prices.PriceError):
         asyncio.run(book.async_load())
     assert set(book.errors) == {"tempo", "base", "hphc"}
+
+
+def test_option_for_meter_label_first():
+    """A mappable label always wins over the color/period fallback."""
+    assert prices.option_for_meter("BBR(", has_color=True, has_period=True) == "tempo"
+    assert prices.option_for_meter("BASE", has_color=False, has_period=False) == "base"
+    assert prices.option_for_meter("HC..", has_color=False, has_period=True) == "hphc"
+
+
+def test_option_for_meter_standard_mode_fallbacks():
+    """Standard-mode LTARF labels like 'HP BLEUE' do not map directly."""
+    # Tempo: color gives it away even when the label is unmappable.
+    assert (
+        prices.option_for_meter("HP BLEUE", has_color=True, has_period=True) == "tempo"
+    )
+    assert prices.option_for_meter(None, has_color=True, has_period=False) == "tempo"
+    # HP/HC: period without any color.
+    assert prices.option_for_meter("HP", has_color=False, has_period=True) == "hphc"
+    assert prices.option_for_meter(None, has_color=False, has_period=True) == "hphc"
+    # Nothing known: no option.
+    assert prices.option_for_meter(None, has_color=False, has_period=False) is None
+    assert (
+        prices.option_for_meter("HP BLEUE", has_color=False, has_period=False) is None
+    )
