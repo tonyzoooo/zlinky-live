@@ -90,6 +90,16 @@ class ZLinkyLiveOptionsFlow(config_entries.OptionsFlow):
                         "rte_enabled": enabled,
                         "rte_client_id": client_id,
                         "rte_client_secret": client_secret,
+                        "prices_enabled": bool(
+                            user_input.get(
+                                "prices_enabled", current.get("prices_enabled", False)
+                            )
+                        ),
+                        "subscribed_power": int(
+                            user_input.get(
+                                "subscribed_power", current.get("subscribed_power", 9)
+                            )
+                        ),
                     }
                 )
 
@@ -108,6 +118,14 @@ class ZLinkyLiveOptionsFlow(config_entries.OptionsFlow):
                             type=selector.TextSelectorType.PASSWORD
                         )
                     ),
+                    vol.Optional(
+                        "prices_enabled",
+                        default=current.get("prices_enabled", False),
+                    ): bool,
+                    vol.Optional(
+                        "subscribed_power",
+                        default=current.get("subscribed_power", 9),
+                    ): vol.In([6, 9, 12, 15, 18, 24, 30, 36]),
                 }
             ),
             errors=errors,

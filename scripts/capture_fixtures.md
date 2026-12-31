@@ -39,7 +39,7 @@ line shapes in your log and extend the regexes in `scripts/parse_zha_log.py`
 Edit the generated fixture: set `metadata.tic_mode` (`historique` or
 `standard`), add the ZLinky firmware version (ZHA device page), and verify
 a few values against the meter display (the parser reads all-digit values
-as decimal — see its docstring).
+as decimal, see its docstring).
 
 ## 5. Verify
 
@@ -53,6 +53,6 @@ checks that the detected mode matches its metadata.
 ## Alternative: dongle swap
 
 Since the Zigbee network state lives on the ZBDongle itself, you can move the
-USB passthrough from the prod VM to the dev VM for a capture session — the
+USB passthrough from the prod VM to the dev VM for a capture session, and the
 ZLinky stays paired, no re-pairing needed. Keep both VMs on the same HA
 version and never run ZHA on both at once.

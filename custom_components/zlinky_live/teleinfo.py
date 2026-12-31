@@ -306,6 +306,7 @@ class NormalizedFrame:
     tomorrow_color_source: str | None = None  # "meter" or "rte"
     coherence: str | None = None  # "ok" | "mismatch" (meter vs RTE today color)
     days_remaining: dict[str, int] | None = None  # red/white/blue season quotas
+    price_eur_kwh: float | None = None  # current TTC price, set by the price layer
 
 
 def normalize(

@@ -23,6 +23,7 @@ POLL_FAST_INTERVAL = timedelta(seconds=30)
 POLL_SLOW_INTERVAL = timedelta(minutes=10)
 RTE_REFRESH_INTERVAL = timedelta(hours=6)
 RTE_FORECAST_DAYS = 15
+PRICE_REFRESH_INTERVAL = timedelta(hours=24)
 
 
 @dataclass
@@ -59,6 +60,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     from . import teleinfo, zha_access
+    from .prices import PriceBook, PriceError, option_for_label
     from .reader import ZLinkyReader
     from .rte import RteClient, RteError
 
@@ -129,14 +131,50 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
             rte_client = RteClient(client_id, client_secret, _fetch)
 
+    # Optional CRE price data (public CSVs, no credentials). Provides the
+    # current price per kWh based on the meter's color and period.
+    price_book: PriceBook | None = None
+    subscribed_power = int(entry.options.get("subscribed_power", 9))
+    if entry.options.get("prices_enabled", False):
+        from homeassistant.helpers.aiohttp_client import (
+            async_get_clientsession,
+        )
+
+        price_session = async_get_clientsession(hass)
+
+        async def _fetch_text(url: str) -> tuple[int, str]:
+            async with price_session.get(url) as resp:
+                return resp.status, await resp.text()
+
+        price_book = PriceBook(_fetch_text)
+
     last_coherence: str | None = None
 
     def _merge(frame: teleinfo.NormalizedFrame) -> teleinfo.NormalizedFrame:
-        """Apply RTE data to a frame: tomorrow fallback + coherence check."""
+        """Apply optional RTE and price data to a frame."""
         nonlocal last_coherence
+        today = dt_util.now().date()
+        if price_book is not None:
+            option = option_for_label(frame.tariff_label)
+            if option == "base":
+                frame.price_eur_kwh = price_book.price_for(
+                    "base", today, subscribed_power, "base", None
+                )
+            elif option in ("tempo", "hphc") and frame.current_period is not None:
+                color = (
+                    frame.today_color.value
+                    if option == "tempo" and frame.today_color is not None
+                    else None
+                )
+                frame.price_eur_kwh = price_book.price_for(
+                    option,
+                    today,
+                    subscribed_power,
+                    frame.current_period.value.lower(),
+                    color,
+                )
         if not rte_days:
             return frame
-        today = dt_util.now().date()
         rte_today = rte_days.get(today)
         rte_tomorrow = rte_days.get(today + timedelta(days=1))
         if frame.tomorrow_color is None and rte_tomorrow is not None:
@@ -212,6 +250,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if coordinator.data is not None:
             _push(coordinator.data)
 
+    async def _async_load_prices(now: Any = None) -> None:
+        if price_book is None:
+            return
+        try:
+            await price_book.async_load()
+        except PriceError as err:
+            _LOGGER.warning("Price data fetch failed: %s", err)
+            return
+        if price_book.errors:
+            _LOGGER.warning("Price data partial failure: %s", price_book.errors)
+        if coordinator.data is not None:
+            _push(coordinator.data)
+
     try:
         await coordinator.async_config_entry_first_refresh()
     except Exception:
@@ -226,6 +277,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await _async_refresh_rte()
         cleanup.append(
             async_track_time_interval(hass, _async_refresh_rte, RTE_REFRESH_INTERVAL)
+        )
+
+    if price_book is not None:
+        await _async_load_prices()
+        cleanup.append(
+            async_track_time_interval(hass, _async_load_prices, PRICE_REFRESH_INTERVAL)
         )
 
     entry.runtime_data = ZLinkyRuntimeData(

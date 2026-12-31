@@ -10,10 +10,10 @@ Home Assistant custom integration for the [LiXee ZLinky_TIC](https://github.com/
 
 ## Status
 
-**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phase 2 partially shipped in v0.3.0.**
+**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0.**
 Config flow (v1/v2 device picker), ZHA access layer, hybrid polling and the
 sensors are implemented, tested and confirmed working against the real
-meter: 92 pure-venv tests + 21 HA-venv tests (`make test` / `make test-ha`).
+meter: 112 pure-venv tests + 27 HA-venv tests (`make test` / `make test-ha`).
 
 Sensors: today/tomorrow color, current period, TIC mode, Tempo coherence
 (diagnostic), per-tier energy indexes, total consumption (the v2 firmware
@@ -31,14 +31,22 @@ sensor and in the logs instead of being silently resolved. Meter data always
 wins when present. See [examples/lovelace-dashboard.yaml](examples/lovelace-dashboard.yaml)
 for a ready-to-paste dashboard (live consumption vs grid energy indexes).
 
+**Energy prices (optional, v0.4.0):** enable "Price data" in the integration
+options and set your subscribed power (kVA). Prices come from the French
+regulator's open data (CRE CSVs for the Base, HP/HC and Tempo regulated
+tariffs), no account needed. The `Energy price` sensor (EUR/kWh) then follows
+your meter's current color and period, refreshed daily. Combine it with the
+total consumption sensor in the HA Energy dashboard (Settings -> Dashboards ->
+Energy -> Grid consumption) to track what you draw from the grid.
+
 ## Roadmap
 
 | Phase | Content | Status |
 |---|---|---|
 | 0 | Repo scaffold, parsing core, tests, fixture tooling | Done |
 | 1 | Core integration: config flow, ZHA access, hybrid polling, base sensors | Done - validated on real hardware (ZLinky_TIC v2, history/Tempo) |
-| 2 | RTE/Enedis data: tomorrow color fallback, coherence cross-check, auth options flow (shipped in v0.3.0); forecast D+2..D+15, calendar entity, day counters | **In progress** |
-| 3 | Energy dashboard wiring, tariff prices | Planned |
+| 2 | RTE/Enedis data: tomorrow color fallback, coherence cross-check, auth options flow, forecast D+2..D+15, calendar entity, day counters | Done (v0.3.x) |
+| 3 | Energy dashboard wiring, tariff prices (CRE open data) | Done (v0.4.0) |
 | 4 | `zlinky-live-card` Lovelace card | Deferred (standard dashboard chosen for now) |
 | 5 | Release: GitHub releases + HACS custom repository | Done; HACS default store submission later |
 

@@ -20,12 +20,14 @@
   "options": {
     "step": {
       "init": {
-        "title": "RTE Tempo API (optional)",
-        "description": "Enable the RTE API to fill tomorrow's color when the meter does not provide it, and to cross-check today's color. Create a free account at data.rte-france.com and subscribe to the 'Tempo like supply contract' API, then paste your credentials here. Leave the secret blank to keep the stored one.",
+        "title": "RTE Tempo API and energy prices (optional)",
+        "description": "Enable the RTE API to fill tomorrow's color when the meter does not provide it, and to cross-check today's color. Create a free account at data.rte-france.com and subscribe to the 'Tempo like supply contract' API, then paste your credentials here. Leave the secret blank to keep the stored one. Energy prices come from CRE open data (no account) and give the current price per kWh from your meter's color and period.",
         "data": {
           "rte_enabled": "Enable RTE API",
           "rte_client_id": "Client ID",
-          "rte_client_secret": "Client secret"
+          "rte_client_secret": "Client secret",
+          "prices_enabled": "Enable price data (CRE open data, no account)",
+          "subscribed_power": "Subscribed power (kVA)"
         }
       }
     },

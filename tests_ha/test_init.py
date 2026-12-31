@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+from typing import ClassVar
 
 from helpers import history_clusters
 from homeassistant.config_entries import ConfigEntryState
@@ -290,3 +291,72 @@ async def test_setup_error_when_device_missing(hass, enable_custom_integrations)
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
+
+
+def _fake_price_book(price: float):
+    """Build a fake PriceBook class returning a fixed price."""
+
+    class FakePriceBook:
+        errors: ClassVar[dict] = {}
+        calls: ClassVar[list] = []
+
+        def __init__(self, fetch_text):
+            pass
+
+        async def async_load(self):
+            pass
+
+        def price_for(self, option, on, power_kva, period, color):
+            FakePriceBook.calls.append((option, power_kva, period, color))
+            return price
+
+        def subscription_for(self, option, on, power_kva):
+            return 120.0
+
+    return FakePriceBook
+
+
+async def test_energy_price_sensor(hass, enable_custom_integrations, monkeypatch):
+    """CRE price data feeds the energy price sensor from color and period."""
+    from custom_components.zlinky_live import prices as prices_module
+
+    fake_book = _fake_price_book(0.1356)
+    monkeypatch.setattr(prices_module, "PriceBook", fake_book)
+    monkeypatch.setattr(
+        zha_access, "get_clusters", lambda hass, ieee: history_clusters()
+    )
+    entry = await _make_entry(
+        hass, options={"prices_enabled": True, "subscribed_power": 9}
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    frame = entry.runtime_data.coordinator.data
+    # Fixture: OPTARIF BBR( -> tempo, PTEC HCJB -> off-peak on a blue day.
+    assert (fake_book.calls[-1]) == ("tempo", 9, "hc", "blue")
+    assert frame.price_eur_kwh == 0.1356
+
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        Platform.SENSOR, DOMAIN, f"{ZLINKY_IEEE}_energy_price"
+    )
+    assert entity_id is not None
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert state.state == "0.1356"
+    assert state.attributes.get("unit_of_measurement") == "EUR/kWh"
+
+
+async def test_price_sensor_absent_when_disabled(
+    hass, enable_custom_integrations, monkeypatch
+):
+    """Without the option, no price is computed and the sensor stays unknown."""
+    monkeypatch.setattr(
+        zha_access, "get_clusters", lambda hass, ieee: history_clusters()
+    )
+    entry = await _make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    frame = entry.runtime_data.coordinator.data
+    assert frame.price_eur_kwh is None

@@ -127,6 +127,14 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         native_unit_of_measurement="days",
         value_fn=lambda frame: (frame.days_remaining or {}).get("blue"),
     ),
+    ZLinkySensorEntityDescription(
+        key="energy_price",
+        name="Energy price",
+        icon="mdi:currency-eur",
+        native_unit_of_measurement="EUR/kWh",
+        suggested_display_precision=4,
+        value_fn=lambda frame: frame.price_eur_kwh,
+    ),
 )
 
 

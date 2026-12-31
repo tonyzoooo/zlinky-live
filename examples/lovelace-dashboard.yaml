@@ -13,6 +13,7 @@
 #        sensor.zlinky_tic_tomorrow_color
 #        sensor.zlinky_tic_current_period
 #        sensor.zlinky_tic_tic_mode
+#        sensor.zlinky_tic_energy_price        (v0.4.0, if price data enabled)
 #      The ZHA entities for the same indexes also work if you prefer them.
 #   3. Paste: create a dashboard (Settings -> Dashboards -> Add dashboard),
 #      open it -> pencil (edit) -> three-dot menu -> "Raw configuration editor",
@@ -23,6 +24,10 @@
 #   - "Total consumption" = sum of all tier indexes in kWh. Use this one for
 #     the HA Energy dashboard: on the v2 firmware the standard "summation
 #     delivered" attribute stays at 0, so ZHA's global counter reads 0.
+#     Select it under Settings -> Dashboards -> Energy -> Grid consumption.
+#   - "Energy price" (v0.4.0) = current EUR/kWh from CRE open data, following
+#     the meter's color and period. Enable "Price data" in the integration
+#     options and set your subscribed power; no account needed.
 #   - The Linky only sees grid energy; self-consumed solar is invisible to it.
 
 title: ZLinky Live
@@ -58,6 +63,8 @@ views:
         entities:
           - entity: sensor.ZLINKY_TOTAL_CONSUMPTION_KWH
             name: Total (kWh)
+          - entity: sensor.ZLINKY_ENERGY_PRICE_EUR_KWH
+            name: Current price (EUR/kWh)
           - entity: sensor.ZLINKY_INDEX_BBRHCJB
             name: Blue off-peak
           - entity: sensor.ZLINKY_INDEX_BBRHPJB

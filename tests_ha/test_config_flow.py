@@ -126,3 +126,26 @@ async def test_options_save(hass, enable_custom_integrations):
     assert entry.options["rte_enabled"] is True
     assert entry.options["rte_client_id"] == "myid"
     assert entry.options["rte_client_secret"] == "mysecret"
+
+
+async def test_options_price_defaults(hass, enable_custom_integrations):
+    """Submitting the options form without price fields keeps them off."""
+    entry = _make_options_entry(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry.options["prices_enabled"] is False
+    assert entry.options["subscribed_power"] == 9
+
+
+async def test_options_save_prices(hass, enable_custom_integrations):
+    """Price options are stored when provided."""
+    entry = _make_options_entry(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"prices_enabled": True, "subscribed_power": 12},
+    )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry.options["prices_enabled"] is True
+    assert entry.options["subscribed_power"] == 12
