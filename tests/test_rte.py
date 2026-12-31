@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import datetime
 import time
 from datetime import date
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -68,6 +70,18 @@ def _calendars_payload(*entries: Any) -> dict[str, Any]:
     return {"tempo_like_calendars": {"values": list(entries)}}
 
 
+def _entry(day: str, color: str) -> dict[str, str]:
+    """One RTE calendar day entry in the real API shape."""
+    start = datetime.datetime.fromisoformat(f"{day}T00:00:00+01:00")
+    end = start + datetime.timedelta(days=1)
+    return {
+        "start_date": start.isoformat(),
+        "end_date": end.isoformat(),
+        "value": color,
+        "updated_date": "2026-02-28T10:20:00+01:00",
+    }
+
+
 def test_token_is_cached_across_calls():
     fetch = FakeFetch()
     client = rte.RteClient("id", "secret", fetch)
@@ -109,9 +123,9 @@ def test_short_lived_token_is_refreshed_on_every_call():
 def test_calendars_parsing_valid_payload():
     fetch = FakeFetch()
     fetch.calendars_payload = _calendars_payload(
-        {"date": "2026-03-01", "color": "BLUE", "day_type": "WEEKDAY"},
-        {"date": "2026-03-02", "color": "WHITE", "day_type": "WEEKDAY"},
-        {"date": "2026-03-03", "color": "RED", "day_type": "TEMPO"},
+        _entry("2026-03-01", "BLUE"),
+        _entry("2026-03-02", "WHITE"),
+        _entry("2026-03-03", "RED"),
     )
     client = rte.RteClient("id", "secret", fetch)
     days = asyncio.run(client.async_get_calendars(START, END))
@@ -125,12 +139,11 @@ def test_calendars_parsing_valid_payload():
 def test_defensive_parsing_skips_bad_entries():
     fetch = FakeFetch()
     fetch.calendars_payload = _calendars_payload(
-        {"date": "2026-03-01", "color": "BLUE"},  # valid
-        {"date": "2026-03-02", "color": "GREEN"},  # unknown color
-        {"date": "not-a-date", "color": "RED"},  # bad date
-        {"date": "2026-03-03"},  # missing color
-        {"color": "WHITE"},  # missing date
-        {"date": "2026-03-04", "color": "white"},  # lowercase, valid
+        _entry("2026-03-01", "BLUE"),  # valid
+        _entry("2026-03-02", "GREEN"),  # unknown color
+        {**_entry("2026-03-03", "RED"), "start_date": "not-a-date"},  # bad date
+        {"end_date": "2026-03-04T00:00:00+01:00", "value": "RED"},  # no start
+        _entry("2026-03-04", "white"),  # lowercase, valid
         "not-an-object",
         None,
     )
@@ -203,9 +216,27 @@ def test_auth_headers_and_urls_are_correct():
 
     method, url, headers, body = fetch.calendar_calls()[0]
     assert method == "GET"
-    assert url == (f"{rte.CALENDARS_URL}?start_date=2026-03-01&end_date=2026-03-03")
     assert headers == {"Authorization": "Bearer token-abc"}
     assert body is None
+    # The calendars endpoint lives on the API host, not the open data portal.
+    split = urlsplit(url)
+    assert split.scheme == "https"
+    assert split.netloc == "digital.iservices.rte-france.com"
+    assert split.path.endswith("/tempo_like_supply_contract/v1/tempo_like_calendars")
+    # Query dates are full ISO datetimes with an explicit Paris offset,
+    # percent-encoded (a raw "+" would decode as a space).
+    query = parse_qs(split.query)
+    assert query == {
+        "start_date": ["2026-03-01T00:00:00+01:00"],
+        "end_date": ["2026-03-03T00:00:00+01:00"],
+    }
+    assert "%2B" in split.query and "+" not in split.query.replace("%2B", "")
+
+
+def test_paris_midnight_offset_follows_dst():
+    """The explicit offset must track Europe/Paris winter/summer time."""
+    assert rte._paris_midnight(date(2026, 1, 15)).endswith("+01:00")
+    assert rte._paris_midnight(date(2026, 7, 15)).endswith("+02:00")
 
 
 def test_token_request_carries_client_credentials_grant():

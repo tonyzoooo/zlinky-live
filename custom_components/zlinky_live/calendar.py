@@ -1,8 +1,9 @@
 """Calendar platform: Tempo day colors as all-day events.
 
-The calendar merges RTE forecast days with the meter-derived today and
-tomorrow colors (the meter wins on conflicts, same rule as the sensors).
-Without the RTE option it still shows the meter's today/tomorrow.
+The calendar merges the RTE season days (history plus tomorrow when
+published) with the meter-derived today and tomorrow colors (the meter
+wins on conflicts, same rule as the sensors). Without the RTE option it
+still shows the meter's today/tomorrow.
 """
 
 from __future__ import annotations

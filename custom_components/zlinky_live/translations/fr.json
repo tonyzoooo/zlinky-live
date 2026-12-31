@@ -21,7 +21,7 @@
     "step": {
       "init": {
         "title": "API RTE Tempo et prix de l'énergie (optionnel)",
-        "description": "L'API RTE débloque les fonctions Tempo que le compteur seul ne peut pas fournir : la couleur du lendemain quand le firmware ne l'expose pas, les prévisions du calendrier au-delà du lendemain, les compteurs de jours de la saison et la vérification de cohérence de la couleur du jour. Sans elle, le calendrier ne montre que les jours connus du compteur. Créez un compte gratuit sur data.rte-france.com, souscrivez à l'API 'Tempo like supply contract' et collez vos identifiants ici. Laissez le secret vide pour conserver celui enregistré. Les prix de l'énergie sont indépendants : ils proviennent des données ouvertes de la CRE (sans compte) et donnent le prix du kWh selon la couleur et la période de votre compteur.",
+        "description": "L'API RTE débloque les fonctions Tempo que le compteur seul ne peut pas fournir : la couleur du lendemain quand le firmware ne l'expose pas, l'historique du calendrier sur la saison, les compteurs de jours de la saison et la vérification de cohérence de la couleur du jour. Sans elle, le calendrier ne montre que les jours connus du compteur. Créez un compte gratuit sur data.rte-france.com, souscrivez à l'API 'Tempo like supply contract' et collez vos identifiants ici. Laissez le secret vide pour conserver celui enregistré. Les prix de l'énergie sont indépendants : ils proviennent des données ouvertes de la CRE (sans compte) et donnent le prix du kWh selon la couleur et la période de votre compteur.",
         "data": {
           "rte_enabled": "Activer l'API RTE",
           "rte_client_id": "ID client",

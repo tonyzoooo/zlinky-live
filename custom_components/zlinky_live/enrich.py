@@ -21,7 +21,12 @@ from .rte import RteClient, RteError
 
 _LOGGER = logging.getLogger(__name__)
 
-RTE_FORECAST_DAYS = 15
+# RTE publishes at most tomorrow's color (D+1); the +2 day end bound
+# makes sure tomorrow's entry is included whatever the request hour.
+# The API also returns season history (about 366 days per request max),
+# which the day counters need.
+RTE_LOOKAHEAD_DAYS = 2
+RTE_HISTORY_DAYS = 364
 
 
 class FrameEnricher:
@@ -110,23 +115,22 @@ class FrameEnricher:
     async def refresh_rte(self, client: RteClient) -> bool:
         """Fetch the Tempo calendars and update the day cache.
 
-        Requests the full season range so the day counters can be
-        computed, falling back to the forecast window when the API
-        rejects past dates (counters then stay unknown). Empty or
-        failed fetches keep the previous forecast. Returns True when
-        the cache changed.
+        Requests the season history up to tomorrow (clamped to the API
+        per-request range limit) so the day counters can be computed,
+        falling back to a today-only window when the API rejects past
+        dates (counters then stay unknown). Empty or failed fetches
+        keep the previous days. Returns True when the cache changed.
         """
         today = self._today_fn()
+        end = today + timedelta(days=RTE_LOOKAHEAD_DAYS)
+        start = max(
+            teleinfo.season_start(today), today - timedelta(days=RTE_HISTORY_DAYS)
+        )
         try:
-            days = await client.async_get_calendars(
-                teleinfo.season_start(today),
-                today + timedelta(days=RTE_FORECAST_DAYS),
-            )
+            days = await client.async_get_calendars(start, end)
         except RteError:
             try:
-                days = await client.async_get_calendars(
-                    today, today + timedelta(days=RTE_FORECAST_DAYS)
-                )
+                days = await client.async_get_calendars(today, end)
             except RteError as err:
                 _LOGGER.warning("RTE Tempo fetch failed: %s", err)
                 return False
@@ -135,6 +139,12 @@ class FrameEnricher:
             # unparseable response, not a real empty calendar.
             _LOGGER.warning("RTE Tempo fetch returned no usable days")
             return False
+        _LOGGER.debug(
+            "RTE Tempo fetch returned %d days (%s to %s)",
+            len(days),
+            min(day.date for day in days),
+            max(day.date for day in days),
+        )
         self.rte_days.clear()
         self.rte_days.update({day.date: day.color for day in days})
         self.rte_counters = teleinfo.days_remaining(self.rte_days, today)

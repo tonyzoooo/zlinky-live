@@ -141,8 +141,11 @@ def test_refresh_rte_success_updates_cache_and_counters():
     changed = asyncio.run(enricher.refresh_rte(client))
     assert changed is True
     assert enricher.rte_days[TODAY] is teleinfo.TempoColor.BLUE
-    # First call requested the full season range.
-    assert client.calls[0][0] == teleinfo.season_start(TODAY)
+    # First call requested the season history up to tomorrow (D+1).
+    assert client.calls[0] == (
+        teleinfo.season_start(TODAY),
+        TODAY + timedelta(days=2),
+    )
 
 
 def test_refresh_rte_empty_payload_keeps_previous_days():
@@ -154,14 +157,25 @@ def test_refresh_rte_empty_payload_keeps_previous_days():
     assert enricher.rte_days[TODAY] is teleinfo.TempoColor.BLUE
 
 
-def test_refresh_rte_season_rejection_falls_back_to_forecast_window():
+def test_refresh_rte_season_rejection_falls_back_to_today_window():
     days = [TempoDay(date=TODAY, color=teleinfo.TempoColor.BLUE)]
     client = FakeRteClient(days=days, fail_season=True)
     enricher = _enricher()
     changed = asyncio.run(enricher.refresh_rte(client))
     assert changed is True
     assert len(client.calls) == 2
-    assert client.calls[1][0] == TODAY  # forecast window fallback
+    assert client.calls[1] == (TODAY, TODAY + timedelta(days=2))
+
+
+def test_refresh_rte_clamps_history_to_api_range_limit():
+    """Late in a leap season the season start exceeds the API range limit."""
+    late = date(2028, 8, 31)  # season 2027-09-01..2028-08-31 contains Feb 29
+    enricher = FrameEnricher(today_fn=lambda: late)
+    client = FakeRteClient(days=[TempoDay(date=late, color=teleinfo.TempoColor.BLUE)])
+    assert asyncio.run(enricher.refresh_rte(client)) is True
+    start, end = client.calls[0]
+    assert start == late - timedelta(days=364)
+    assert end == late + timedelta(days=2)
 
 
 def test_refresh_rte_total_failure_keeps_cache():

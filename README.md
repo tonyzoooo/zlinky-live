@@ -5,15 +5,15 @@ ZLinky Live is a Home Assistant custom integration for Linky electricity meters,
 - Reads the meter through **ZHA** (LiXee manufacturer cluster `0xFF66`) - no Zigbee2MQTT needed.
 - **Any tariff contract**: Base, Heures Creuses / Heures Pleines, Tempo - consumption is normalized the same way for all of them, in both TIC modes (history-mode indexes are disambiguated by the OPTARIF label: BASE, HCHC/HCHP, EJPHN/EJPHPM, BBRx).
 - **Both TIC modes supported** (`historique` and `standard`), normalized into the same entities.
-- **EDF Tempo** (when subscribed): colors from the meter itself (today/tomorrow, works offline), plus D+2..D+15 forecast via the RTE Tempo API (optional).
+- **EDF Tempo** (when subscribed): colors from the meter itself (today/tomorrow, works offline), plus tomorrow's color fallback, full season calendar history and day counters via the RTE Tempo API (optional).
 - Energy-dashboard-ready sensors and a bundled Lovelace card (v0.8.0).
 
 ## Status
 
-**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0; current release is v0.8.4.**
+**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0; current release is v0.8.5.**
 Config flow (v1/v2 device picker), ZHA access layer, hybrid polling and the
 sensors are implemented, tested and confirmed working against the real
-meter: 147 pure-venv tests + 32 HA-venv tests (`make test` / `make test-ha`).
+meter: 149 pure-venv tests + 32 HA-venv tests (`make test` / `make test-ha`).
 
 Sensors: today/tomorrow color, current period, TIC mode, Tempo coherence
 (diagnostic), per-tier energy indexes, total consumption (the v2 firmware
@@ -49,8 +49,9 @@ entities keep working; individual entities can be overridden with an
 **RTE Tempo API (optional, v0.3.0):** enable it in the integration options
 with your free client ID/secret from data.rte-france.com. It fills tomorrow's
 color when the firmware does not expose it (v2 firmware gap), cross-checks
-today's color against the meter, and feeds the Tempo calendar forecast
-(D+2..D+15) and the season day counters. Without it, the calendar only shows
+today's color against the meter, and feeds the Tempo calendar with the full
+season history plus the season day counters (RTE publishes at most tomorrow's
+color, there is no longer-range forecast). Without it, the calendar only shows
 the days the meter itself knows (today, plus tomorrow on firmware that
 exposes DEMAIN); mismatches are flagged on the coherence
 sensor and in the logs instead of being silently resolved. Meter data always
@@ -77,7 +78,7 @@ the official energy dashboard.
 |---|---|---|
 | 0 | Repo scaffold, parsing core, tests, fixture tooling | Done |
 | 1 | Core integration: config flow, ZHA access, hybrid polling, base sensors | Done - validated on real hardware (ZLinky_TIC v2, history/Tempo) |
-| 2 | RTE/Enedis data: tomorrow color fallback, coherence cross-check, auth options flow, forecast D+2..D+15, calendar entity, day counters | Done (v0.3.x) |
+| 2 | RTE/Enedis data: tomorrow color fallback, coherence cross-check, auth options flow, calendar entity with season history, day counters | Done (v0.3.x) |
 | 3 | Energy dashboard wiring, tariff prices (CRE open data) | Done (v0.4.0) |
 | 4 | `zlinky-live-card` Lovelace card | Done (v0.8.0, bundled with the integration) |
 | 5 | Release: GitHub releases + HACS custom repository | Done; HACS default store submission later |

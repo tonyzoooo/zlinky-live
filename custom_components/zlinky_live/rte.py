@@ -2,8 +2,25 @@
 
 This module intentionally has NO Home Assistant imports and no HTTP
 library import: the actual HTTP transport is injected by the caller
-through the ``FetchCallable`` signature, which keeps the module testable
-in a plain venv. The integration layer wires in the real transport.
+through the ``FetchCallable`` signature, which keeps the module
+testable in a plain venv. The integration layer wires in the real
+transport.
+
+The API contract implemented here follows the RTE documentation and the
+reference Home Assistant integration for this API (hekmon/rtetempo):
+
+- host: ``digital.iservices.rte-france.com`` (``data.rte-france.com``
+  answers with a portal login redirect, it is not the API host);
+- query dates: full ISO 8601 datetimes at midnight Europe/Paris with an
+  explicit UTC offset, percent-encoded (a plain ``YYYY-MM-DD`` end date
+  is refused with "invalid end date");
+- response: ``tempo_like_calendars.values`` is a list of day entries
+  carrying ``start_date``/``end_date`` (midnight boundaries of the day)
+  and ``value`` (BLUE/WHITE/RED).
+
+RTE publishes at most tomorrow's color (D+1) each day; the API also
+returns the full season history, which the integration uses for the
+calendar and the season day counters.
 """
 
 from __future__ import annotations
@@ -14,14 +31,18 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
 
 from . import teleinfo
 
 TOKEN_URL = "https://digital.iservices.rte-france.com/token/oauth/"
 CALENDARS_URL = (
-    "https://data.rte-france.com/open_api/tempo_like_supply_contract"
-    "/v1/tempo_like_calendars"
+    "https://digital.iservices.rte-france.com/open_api"
+    "/tempo_like_supply_contract/v1/tempo_like_calendars"
 )
+
+PARIS_TZ = ZoneInfo("Europe/Paris")
 
 # Refresh the OAuth token this many seconds before its actual expiry.
 TOKEN_EXPIRY_MARGIN_SECONDS = 300
@@ -76,22 +97,34 @@ def _describe_error(status: int, payload: Any) -> str:
     return f"HTTP status {status}"
 
 
+def _paris_midnight(day: datetime.date) -> str:
+    """ISO 8601 datetime at midnight Europe/Paris with explicit offset.
+
+    The RTE API refuses plain dates: the UTC offset must be present.
+    """
+    return datetime.datetime.combine(day, datetime.time.min, PARIS_TZ).isoformat()
+
+
 def _parse_entry(entry: Any) -> TempoDay | None:
-    """Parse one calendar entry, or return None if it is malformed."""
+    """Parse one calendar day entry, or return None if it is malformed.
+
+    Each entry covers one day as ``[start_date, end_date)`` midnights
+    and carries the color in ``value``.
+    """
     if not isinstance(entry, dict):
         return None
-    raw_date = entry.get("date")
-    raw_color = entry.get("color")
-    if not isinstance(raw_date, str) or not isinstance(raw_color, str):
+    raw_start = entry.get("start_date")
+    raw_color = entry.get("value")
+    if not isinstance(raw_start, str) or not isinstance(raw_color, str):
         return None
     try:
-        day_date = datetime.date.fromisoformat(raw_date)
+        start = datetime.datetime.fromisoformat(raw_start)
     except ValueError:
         return None
     color = _COLORS_BY_NAME.get(raw_color.strip().upper())
     if color is None:
         return None
-    return TempoDay(date=day_date, color=color)
+    return TempoDay(date=start.date(), color=color)
 
 
 def _parse_calendars(payload: Any) -> list[TempoDay]:
@@ -141,11 +174,19 @@ class RteClient:
         Raises RteError on auth, HTTP or parse failure.
         """
         token = await self._async_get_token()
-        url = (
-            f"{CALENDARS_URL}?start_date={start.isoformat()}&end_date={end.isoformat()}"
+        # Percent-encode the query: a raw "+" in the offset would be
+        # decoded as a space by form-style query parsing.
+        query = urlencode(
+            {
+                "start_date": _paris_midnight(start),
+                "end_date": _paris_midnight(end),
+            }
         )
         status, payload = await self._async_fetch(
-            "GET", url, {"Authorization": f"Bearer {token}"}, None
+            "GET",
+            f"{CALENDARS_URL}?{query}",
+            {"Authorization": f"Bearer {token}"},
+            None,
         )
         if not 200 <= status < 300:
             raise RteError(
