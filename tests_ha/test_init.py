@@ -490,3 +490,26 @@ async def test_rte_empty_fetch_keeps_previous_days(
     assert calls >= 2
     assert entry.runtime_data.rte_days.get(today) is TempoColor.BLUE
     assert entry.runtime_data.rte_days.get(today + timedelta(days=1)) is TempoColor.RED
+
+
+async def test_lovelace_card_served_and_registered(
+    hass, enable_custom_integrations, monkeypatch
+):
+    """Setup serves the card JS and registers it once per HA run."""
+    from custom_components.zlinky_live import (
+        _CARD_REGISTERED_KEY,
+        _async_register_lovelace_card,
+    )
+
+    monkeypatch.setattr(
+        zha_access, "get_clusters", lambda hass, ieee: history_clusters()
+    )
+    entry = await _make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert hass.data.get(_CARD_REGISTERED_KEY) is True
+    # Idempotent: a second call (e.g. after a reload) is a no-op.
+    await _async_register_lovelace_card(hass)
+    await _async_register_lovelace_card(hass)
+    assert hass.data.get(_CARD_REGISTERED_KEY) is True

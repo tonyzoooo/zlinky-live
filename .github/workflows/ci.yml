@@ -23,6 +23,12 @@ jobs:
         run: python -m pytest -v
       - name: Compile-check all Python modules
         run: python -m py_compile custom_components/zlinky_live/*.py scripts/*.py tests/*.py tests_ha/*.py
+      - name: Set up node for the card syntax check
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Check Lovelace card JS syntax
+        run: node --check custom_components/zlinky_live/www/zlinky-live-card.js
 
   hacs:
     runs-on: ubuntu-latest

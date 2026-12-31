@@ -6,14 +6,14 @@ ZLinky Live is a Home Assistant custom integration for Linky electricity meters,
 - **Any tariff contract**: Base, Heures Creuses / Heures Pleines, Tempo - consumption is normalized the same way for all of them, in both TIC modes (history-mode indexes are disambiguated by the OPTARIF label: BASE, HCHC/HCHP, EJPHN/EJPHPM, BBRx).
 - **Both TIC modes supported** (`historique` and `standard`), normalized into the same entities.
 - **EDF Tempo** (when subscribed): colors from the meter itself (today/tomorrow, works offline), plus D+2..D+15 forecast via the RTE Tempo API (optional).
-- Energy-dashboard-ready sensors (a custom Lovelace card is deferred, standard dashboard cards are used for now).
+- Energy-dashboard-ready sensors and a bundled Lovelace card (v0.8.0).
 
 ## Status
 
-**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0; current release is v0.7.0.**
+**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0; current release is v0.8.0.**
 Config flow (v1/v2 device picker), ZHA access layer, hybrid polling and the
 sensors are implemented, tested and confirmed working against the real
-meter: 126 pure-venv tests + 31 HA-venv tests (`make test` / `make test-ha`).
+meter: 129 pure-venv tests + 32 HA-venv tests (`make test` / `make test-ha`).
 
 Sensors: today/tomorrow color, current period, TIC mode, Tempo coherence
 (diagnostic), per-tier energy indexes, total consumption (the v2 firmware
@@ -25,6 +25,26 @@ hybrid: fast-changing attributes (PTEC, apparent
 power) every 30 s, slow-changing ones (Tempo colors, tariff option, mode,
 indexes) every 10 min, plus instant updates from zigpy attribute-report
 events when the firmware self-reports.
+
+**Lovelace card (v0.8.0):** the integration ships a custom card and
+registers it as a dashboard resource automatically on setup (storage-mode
+dashboards; in YAML mode add `/zlinky_live_card/zlinky-live-card.js`
+yourself as a module resource). Add it to a dashboard with:
+
+```yaml
+type: custom:zlinky-live-card
+entity: sensor.zlinky_today_color  # any ZLinky Live entity, used as anchor
+name: My Linky                     # optional
+max_power: 9000                    # optional gauge max in VA
+```
+
+The card shows today/tomorrow Tempo colors, the current period, live
+consumption with a gauge bar, total grid energy, current price and the
+per-tier indexes. Entity discovery uses stable unique_ids, so renamed
+entities keep working; individual entities can be overridden with an
+`entities` map (roles: `today_color`, `tomorrow_color`, `current_period`,
+`apparent_power`, `total`, `energy_price`, `subscription_price`,
+`index_<label>`).
 
 **RTE Tempo API (optional, v0.3.0):** enable it in the integration options
 with your free client ID/secret from data.rte-france.com. It fills tomorrow's
@@ -59,7 +79,7 @@ the official energy dashboard.
 | 1 | Core integration: config flow, ZHA access, hybrid polling, base sensors | Done - validated on real hardware (ZLinky_TIC v2, history/Tempo) |
 | 2 | RTE/Enedis data: tomorrow color fallback, coherence cross-check, auth options flow, forecast D+2..D+15, calendar entity, day counters | Done (v0.3.x) |
 | 3 | Energy dashboard wiring, tariff prices (CRE open data) | Done (v0.4.0) |
-| 4 | `zlinky-live-card` Lovelace card | Deferred (standard dashboard chosen for now) |
+| 4 | `zlinky-live-card` Lovelace card | Done (v0.8.0, bundled with the integration) |
 | 5 | Release: GitHub releases + HACS custom repository | Done; HACS default store submission later |
 
 ## Development

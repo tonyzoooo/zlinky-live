@@ -36,6 +36,17 @@ views:
   - title: Energy
     path: zlinky
     cards:
+      # Bundled custom card (v0.8.0). The integration registers the card
+      # resource automatically on setup; if your dashboards are in YAML
+      # mode, add /zlinky_live_card/zlinky-live-card.js as a module
+      # resource first (Settings -> Dashboards -> Resources).
+      # The anchor entity can be ANY ZLinky Live entity; discovery uses
+      # stable unique_ids so renamed entities keep working.
+      - type: custom:zlinky-live-card
+        entity: sensor.zlinky_tic_today_color
+        name: ZLinky Live
+        max_power: 9000 # adapt to your subscription (kVA x 1000)
+
       - type: gauge
         name: Live consumption
         entity: sensor.ZLINKY_APPARENT_POWER_VA
