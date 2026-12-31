@@ -14,6 +14,10 @@
  * working: the anchor entity identifies the device, then every entity
  * sharing its unique_id prefix is picked up. Individual entities can
  * be overridden with the `entities` map (keys below).
+ *
+ * Resource usage: renders are coalesced with requestAnimationFrame,
+ * skipped entirely when no displayed value changed, and entity
+ * discovery is cached (refreshed at most once a minute).
  */
 
 const COLOR_STYLE = {
@@ -55,31 +59,191 @@ const INDEX_NAMES = {
   ejphpm: "EJP mobile peak",
 };
 
+const DISCOVERY_TTL_MS = 60000;
+
+const CARD_STYLES = `
+  ha-card {
+    padding: 16px;
+    display: block;
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 1.15rem;
+    font-weight: 500;
+    color: var(--primary-text-color);
+  }
+  .mode {
+    font-size: 0.75rem;
+    color: var(--secondary-text-color);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .chip {
+    flex: 1;
+    min-width: 90px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .chip.outline {
+    border-width: 1px;
+  }
+  .chip.unknown {
+    background: var(--secondary-background-color);
+    color: var(--secondary-text-color);
+    border-color: var(--divider-color);
+  }
+  .chip.period {
+    background: var(--secondary-background-color);
+    color: var(--primary-text-color);
+    border-color: var(--divider-color);
+  }
+  .chip-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.8;
+  }
+  .chip-value {
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .power {
+    margin-bottom: 16px;
+  }
+  .power-value {
+    font-size: 2rem;
+    font-weight: 400;
+    color: var(--primary-text-color);
+  }
+  .power-value .unit {
+    font-size: 1rem;
+    color: var(--secondary-text-color);
+  }
+  .bar {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--secondary-background-color);
+    overflow: hidden;
+    margin: 6px 0 4px;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+  .power-caption {
+    font-size: 0.75rem;
+    color: var(--secondary-text-color);
+  }
+  .summary {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .summary-item {
+    flex: 1;
+    min-width: 100px;
+  }
+  .summary-value {
+    font-size: 1.3rem;
+    color: var(--primary-text-color);
+  }
+  .summary-label {
+    font-size: 0.75rem;
+    color: var(--secondary-text-color);
+  }
+  .indexes {
+    margin-top: 8px;
+    border-top: 1px solid var(--divider-color);
+    padding-top: 8px;
+  }
+  .index-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    color: var(--primary-text-color);
+    padding: 2px 0;
+  }
+  .index-value {
+    color: var(--secondary-text-color);
+    font-variant-numeric: tabular-nums;
+  }
+`;
+
 class ZLinkyLiveCard extends HTMLElement {
+  constructor() {
+    super();
+    // Shadow DOM keeps the card styles scoped to the card.
+    this.attachShadow({ mode: "open" });
+    this._entities = null;
+    this._discoveredAt = 0;
+    this._signature = null;
+    this._frame = null;
+  }
+
   setConfig(config) {
     if (!config.entity && !config.entities) {
       throw new Error("Define an anchor entity (any ZLinky Live entity)");
     }
     this._config = config;
-    if (this.hass) this._render();
+    this._entities = null;
+    this._signature = null;
+    this._scheduleRender();
   }
 
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this._scheduleRender();
   }
 
   getCardSize() {
     return 4;
   }
 
+  /** Coalesce bursts of state changes into one render per frame. */
+  _scheduleRender() {
+    if (!this._config || !this._hass) return;
+    if (this._frame !== null) return;
+    this._frame = requestAnimationFrame(() => {
+      this._frame = null;
+      this._render();
+    });
+  }
+
   /** Map of role -> entity_id for this device, via unique_id prefix. */
   _discover() {
     const hass = this._hass;
+    const now = Date.now();
+    const anchor = this._config.entity;
+    // Cached, refreshed at most once a minute or when the anchor
+    // disappeared (device removed, integration reloaded).
+    if (
+      this._entities !== null &&
+      now - this._discoveredAt < DISCOVERY_TTL_MS &&
+      (!anchor || hass.states[anchor])
+    ) {
+      return this._entities;
+    }
+
     const result = {};
     const overrides = this._config.entities || {};
     const registry = hass.entities || {};
-    const anchor = this._config.entity;
 
     // Unique_id prefix from the anchor (stable across entity renames).
     let uidPrefix = null;
@@ -119,10 +283,19 @@ class ZLinkyLiveCard extends HTMLElement {
 
     const assign = (key, entityId) => {
       if (!key) return;
-      if (key === "energy_total") result.total = entityId;
-      else if (key.startsWith("energy_"))
+      // Known keys first: "energy_price" is a known key but also starts
+      // with the "energy_" index namespace, so order matters here.
+      if (KNOWN_KEYS.includes(key)) {
+        result[key] = entityId;
+        return;
+      }
+      if (key === "energy_total") {
+        result.total = entityId;
+        return;
+      }
+      if (key.startsWith("energy_")) {
         result["index_" + key.slice("energy_".length)] = entityId;
-      else if (KNOWN_KEYS.includes(key)) result[key] = entityId;
+      }
     };
 
     if (uidPrefix !== null) {
@@ -147,6 +320,9 @@ class ZLinkyLiveCard extends HTMLElement {
     if (anchor && anchorKey && !result[anchorKey]) {
       assign(anchorKey, anchor);
     }
+
+    this._entities = result;
+    this._discoveredAt = now;
     return result;
   }
 
@@ -180,12 +356,6 @@ class ZLinkyLiveCard extends HTMLElement {
     const subscription = this._num(entities.subscription_price);
     const mode = this._state(entities.tic_mode);
 
-    const maxPower = cfg.max_power || 9000;
-    const powerPct =
-      power === null ? 0 : Math.min(100, Math.round((power / maxPower) * 100));
-    const powerColor =
-      powerPct >= 90 ? "#c62828" : powerPct >= 70 ? "#ef6c00" : "#2e7d32";
-
     const indexes = [];
     for (const [role, entityId] of Object.entries(entities)) {
       if (!role.startsWith("index_")) continue;
@@ -198,6 +368,30 @@ class ZLinkyLiveCard extends HTMLElement {
       });
     }
     indexes.sort((a, b) => a.name.localeCompare(b.name));
+
+    // Skip the DOM rebuild entirely when nothing displayed changed.
+    const signature = JSON.stringify([
+      today && today.state,
+      tomorrow && tomorrow.state,
+      period && period.state,
+      power,
+      total,
+      price,
+      subscription,
+      mode && mode.state,
+      indexes.map((idx) => idx.value),
+      Object.keys(entities).sort(),
+      cfg.name,
+      cfg.max_power,
+    ]);
+    if (signature === this._signature) return;
+    this._signature = signature;
+
+    const maxPower = cfg.max_power || 9000;
+    const powerPct =
+      power === null ? 0 : Math.min(100, Math.round((power / maxPower) * 100));
+    const powerColor =
+      powerPct >= 90 ? "#c62828" : powerPct >= 70 ? "#ef6c00" : "#2e7d32";
 
     const chip = (label, state, outline) => {
       if (!state) {
@@ -229,7 +423,8 @@ class ZLinkyLiveCard extends HTMLElement {
       )
       .join("");
 
-    this.innerHTML = `
+    this.shadowRoot.innerHTML = `
+      <style>${CARD_STYLES}</style>
       <ha-card>
         <div class="card-header">
           <span class="card-title">${cfg.name || "ZLinky Live"}</span>
@@ -288,130 +483,6 @@ class ZLinkyLiveCard extends HTMLElement {
           ${indexRows ? `<div class="indexes">${indexRows}</div>` : ""}
         </div>
       </ha-card>
-      <style>
-        ha-card {
-          padding: 16px;
-          display: block;
-        }
-        .card-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: baseline;
-          margin-bottom: 12px;
-        }
-        .card-title {
-          font-size: 1.15rem;
-          font-weight: 500;
-          color: var(--primary-text-color);
-        }
-        .mode {
-          font-size: 0.75rem;
-          color: var(--secondary-text-color);
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        }
-        .chips {
-          display: flex;
-          gap: 8px;
-          flex-wrap: wrap;
-          margin-bottom: 16px;
-        }
-        .chip {
-          flex: 1;
-          min-width: 90px;
-          border: 1px solid transparent;
-          border-radius: 8px;
-          padding: 8px 10px;
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
-        }
-        .chip.outline {
-          border-width: 1px;
-        }
-        .chip.unknown {
-          background: var(--secondary-background-color);
-          color: var(--secondary-text-color);
-          border-color: var(--divider-color);
-        }
-        .chip.period {
-          background: var(--secondary-background-color);
-          color: var(--primary-text-color);
-          border-color: var(--divider-color);
-        }
-        .chip-label {
-          font-size: 0.7rem;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-          opacity: 0.8;
-        }
-        .chip-value {
-          font-size: 1rem;
-          font-weight: 500;
-        }
-        .power {
-          margin-bottom: 16px;
-        }
-        .power-value {
-          font-size: 2rem;
-          font-weight: 400;
-          color: var(--primary-text-color);
-        }
-        .power-value .unit {
-          font-size: 1rem;
-          color: var(--secondary-text-color);
-        }
-        .bar {
-          height: 6px;
-          border-radius: 3px;
-          background: var(--secondary-background-color);
-          overflow: hidden;
-          margin: 6px 0 4px;
-        }
-        .bar-fill {
-          height: 100%;
-          border-radius: 3px;
-          transition: width 0.5s ease;
-        }
-        .power-caption {
-          font-size: 0.75rem;
-          color: var(--secondary-text-color);
-        }
-        .summary {
-          display: flex;
-          gap: 16px;
-          flex-wrap: wrap;
-          margin-bottom: 8px;
-        }
-        .summary-item {
-          flex: 1;
-          min-width: 100px;
-        }
-        .summary-value {
-          font-size: 1.3rem;
-          color: var(--primary-text-color);
-        }
-        .summary-label {
-          font-size: 0.75rem;
-          color: var(--secondary-text-color);
-        }
-        .indexes {
-          margin-top: 8px;
-          border-top: 1px solid var(--divider-color);
-          padding-top: 8px;
-        }
-        .index-row {
-          display: flex;
-          justify-content: space-between;
-          font-size: 0.85rem;
-          color: var(--primary-text-color);
-          padding: 2px 0;
-        }
-        .index-value {
-          color: var(--secondary-text-color);
-          font-variant-numeric: tabular-nums;
-        }
-      </style>
     `;
   }
 }

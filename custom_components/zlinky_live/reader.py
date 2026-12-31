@@ -109,22 +109,23 @@ class ZLinkyReader:
         # zigpy >= 2.0 returns (success, failure); older versions a plain dict.
         # Failed/unsupported attributes are expected (mode-dependent attrs).
         success = result[0] if isinstance(result, tuple) else result
-        if isinstance(result, tuple) and result[1]:
-            _LOGGER.debug(
-                "unsupported attributes on cluster %s: %s",
-                hex(cluster_id),
-                sorted(result[1]),
-            )
         values = {
             attr_id: value for attr_id, value in success.items() if value is not None
         }
-        # Field-diagnosis aid: raw meter answers only (no network key
-        # material), safe to paste from the HA log viewer.
-        _LOGGER.debug(
-            "cluster %s read: %s",
-            hex(cluster_id),
-            {hex(k): v for k, v in values.items()},
-        )
+        if _LOGGER.isEnabledFor(logging.DEBUG):
+            if isinstance(result, tuple) and result[1]:
+                _LOGGER.debug(
+                    "unsupported attributes on cluster %s: %s",
+                    hex(cluster_id),
+                    sorted(result[1]),
+                )
+            # Field-diagnosis aid: raw meter answers only (no network key
+            # material), safe to paste from the HA log viewer.
+            _LOGGER.debug(
+                "cluster %s read: %s",
+                hex(cluster_id),
+                {hex(k): v for k, v in values.items()},
+            )
         return values
 
     async def _read_cluster_raw(
@@ -170,11 +171,12 @@ class ZLinkyReader:
             attr_id = getattr(record, "attrid", None)
             if attr_id is not None and value is not None:
                 values[int(attr_id)] = value
-        _LOGGER.debug(
-            "cluster %s raw read: %s",
-            hex(cluster_id),
-            {hex(k): v for k, v in values.items()},
-        )
+        if _LOGGER.isEnabledFor(logging.DEBUG):
+            _LOGGER.debug(
+                "cluster %s raw read: %s",
+                hex(cluster_id),
+                {hex(k): v for k, v in values.items()},
+            )
         return values
 
     def _store(self, cluster_id: int) -> dict[int, Any] | None:
@@ -195,16 +197,17 @@ class ZLinkyReader:
             metering=self._metering or None,
             electrical=self._electrical or None,
         )
-        _LOGGER.debug(
-            "frame: mode=%s today=%s tomorrow=%s period=%s power=%s "
-            "manufacturer_attrs=%s",
-            frame.mode.value,
-            frame.today_color,
-            frame.tomorrow_color,
-            frame.current_period,
-            frame.apparent_power_va,
-            sorted(hex(k) for k in self._manufacturer),
-        )
+        if _LOGGER.isEnabledFor(logging.DEBUG):
+            _LOGGER.debug(
+                "frame: mode=%s today=%s tomorrow=%s period=%s power=%s "
+                "manufacturer_attrs=%s",
+                frame.mode.value,
+                frame.today_color,
+                frame.tomorrow_color,
+                frame.current_period,
+                frame.apparent_power_va,
+                sorted(hex(k) for k in self._manufacturer),
+            )
         return frame
 
     async def _poll(

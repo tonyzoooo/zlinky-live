@@ -29,6 +29,8 @@ jobs:
           node-version: "24"
       - name: Check Lovelace card JS syntax
         run: node --check custom_components/zlinky_live/www/zlinky-live-card.js
+      - name: Run Lovelace card smoke test
+        run: node tests/card_smoke.mjs
 
   hacs:
     runs-on: ubuntu-latest
