@@ -1,14 +1,14 @@
 """Tests for Metering cluster (0x0702) parsing: PTEC and tier indexes.
 
 The index attribute mapping is confirmed from the ZLinky_TIC firmware docs
-and the user's live sensor values on 2026-12-31.
+and cross-checked against a live meter; values here are synthetic.
 """
 
 from __future__ import annotations
 
-# Real index values from the user's ZLinky UI (kWh x 1000 = Wh), 2026-12-31.
-LIVE_METERING_ATTRS = {
-    0x0100: 1000001,  # BBRHCJB — UI "Linky Blue off-peak" 1,000.001 kWh
+# Synthetic example index values (Wh).
+EXAMPLE_METERING_ATTRS = {
+    0x0100: 1000001,  # BBRHCJB
     0x0102: 2000002,  # BBRHPJB — 2,000.002 kWh
     0x0104: 300003,  # BBRHCJW — 300.003 kWh
     0x0106: 400004,  # BBRHPJW — 400.004 kWh
@@ -36,7 +36,7 @@ def test_parse_ptec(teleinfo):
 
 def test_parse_metering_indexes_tempo_history(teleinfo):
     indexes = teleinfo.parse_metering_indexes(
-        LIVE_METERING_ATTRS, teleinfo.TicMode.HISTORIQUE
+        EXAMPLE_METERING_ATTRS, teleinfo.TicMode.HISTORIQUE
     )
     assert indexes == {
         "BBRHCJB": 1000001,

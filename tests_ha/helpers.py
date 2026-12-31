@@ -29,7 +29,7 @@ def load_fixture(name: str) -> dict:
 
 
 def history_clusters() -> dict[int, FakeCluster]:
-    """Clusters mimicking the user's live history-mode Tempo ZLinky v2."""
+    """Synthetic clusters mimicking a history-mode Tempo ZLinky."""
     fixture = load_fixture("historique_tempo_example.json")
     ff66 = {int(k, 16): v for k, v in fixture["attributes"].items()}
     metering = {
