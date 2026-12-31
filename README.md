@@ -10,10 +10,10 @@ ZLinky Live is a Home Assistant custom integration for Linky electricity meters,
 
 ## Status
 
-**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0; current release is v0.8.2.**
+**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0; current release is v0.8.3.**
 Config flow (v1/v2 device picker), ZHA access layer, hybrid polling and the
 sensors are implemented, tested and confirmed working against the real
-meter: 132 pure-venv tests + 32 HA-venv tests (`make test` / `make test-ha`).
+meter: 145 pure-venv tests + 32 HA-venv tests (`make test` / `make test-ha`).
 
 Sensors: today/tomorrow color, current period, TIC mode, Tempo coherence
 (diagnostic), per-tier energy indexes, total consumption (the v2 firmware
@@ -97,6 +97,21 @@ make test      # run pytest only
 The parsing core (`custom_components/zlinky_live/teleinfo.py`) has no Home Assistant
 imports and is unit-tested outside of HA. HA-dependent modules are integration-tested
 in a dev HA venv (see below) and compile-checked (`py_compile`) in CI.
+
+Module map (each module is reviewable on its own):
+
+| Module | Role | HA imports |
+|---|---|---|
+| `teleinfo.py` | Wire parsing, mode detection, frame normalization, season helpers | none (pure) |
+| `reader.py` | Hybrid polling over duck-typed zigpy clusters | none (pure) |
+| `rte.py` | RTE Tempo API client (OAuth, calendars) | none (pure) |
+| `prices.py` | CRE price CSV parsing, conditional caching, option mapping | none (pure) |
+| `enrich.py` | Frame enrichment: RTE fallback, coherence, prices | none (pure) |
+| `zha_access.py` | Raw zigpy device/cluster access through ZHA | yes |
+| `sensor.py`, `calendar.py` | Entity platforms | yes |
+| `config_flow.py` | Config and options flows | yes |
+| `card.py` | Lovelace card serving and resource registration | yes |
+| `__init__.py` | Setup orchestration: coordinator, timers, clients | yes |
 
 ## HA dev environment (phase 1+)
 

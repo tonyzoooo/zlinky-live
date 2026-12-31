@@ -496,9 +496,9 @@ async def test_lovelace_card_served_and_registered(
     hass, enable_custom_integrations, monkeypatch
 ):
     """Setup serves the card JS and registers it once per HA run."""
-    from custom_components.zlinky_live import (
-        _CARD_REGISTERED_KEY,
-        _async_register_lovelace_card,
+    from custom_components.zlinky_live.card import (
+        CARD_REGISTERED_KEY,
+        async_register_lovelace_card,
     )
 
     monkeypatch.setattr(
@@ -508,8 +508,8 @@ async def test_lovelace_card_served_and_registered(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert hass.data.get(_CARD_REGISTERED_KEY) is True
+    assert hass.data.get(CARD_REGISTERED_KEY) is True
     # Idempotent: a second call (e.g. after a reload) is a no-op.
-    await _async_register_lovelace_card(hass)
-    await _async_register_lovelace_card(hass)
-    assert hass.data.get(_CARD_REGISTERED_KEY) is True
+    await async_register_lovelace_card(hass)
+    await async_register_lovelace_card(hass)
+    assert hass.data.get(CARD_REGISTERED_KEY) is True
