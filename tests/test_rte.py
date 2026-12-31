@@ -199,10 +199,34 @@ def test_auth_headers_and_urls_are_correct():
     expected_basic = base64.b64encode(b"id:secret").decode("ascii")
     assert expected_basic == "aWQ6c2VjcmV0"
     assert headers == {"Authorization": f"Basic {expected_basic}"}
-    assert body is None
+    assert body == {"grant_type": "client_credentials"}
 
     method, url, headers, body = fetch.calendar_calls()[0]
     assert method == "GET"
     assert url == (f"{rte.CALENDARS_URL}?start_date=2026-03-01&end_date=2026-03-03")
     assert headers == {"Authorization": "Bearer token-abc"}
     assert body is None
+
+
+def test_token_request_carries_client_credentials_grant():
+    """The RTE server requires grant_type in the body (verified live)."""
+    fetch = FakeFetch()
+    client = rte.RteClient("id", "secret", fetch)
+    asyncio.run(client.async_get_calendars(START, END))
+    _, _, _, body = fetch.token_calls()[0]
+    assert body == {"grant_type": "client_credentials"}
+
+
+def test_oauth_error_details_are_surfaced():
+    """A 400 with an OAuth error body must name the actual problem."""
+    fetch = FakeFetch()
+    fetch.token_status = 400
+    fetch.token_payload = {
+        "error": "invalid_client",
+        "error_description": "Client authentication failed",
+    }
+    client = rte.RteClient("id", "secret", fetch)
+    with pytest.raises(rte.RteError, match="invalid_client"):
+        asyncio.run(client.async_get_calendars(START, END))
+    with pytest.raises(rte.RteError, match="Client authentication failed"):
+        asyncio.run(client.async_get_calendars(START, END))

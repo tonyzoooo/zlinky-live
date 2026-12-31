@@ -59,6 +59,23 @@ def _expires_in_seconds(payload: dict[str, Any]) -> float:
     return max(float(raw), 0.0)
 
 
+def _describe_error(status: int, payload: Any) -> str:
+    """Describe an HTTP error, including OAuth error details when present.
+
+    The RTE authorization server answers failures with HTTP 400 and a
+    JSON body carrying ``error``/``error_description``; surfacing those
+    makes credential and subscription problems self-diagnosing.
+    """
+    if isinstance(payload, dict):
+        error = payload.get("error")
+        if isinstance(error, str):
+            description = payload.get("error_description")
+            if isinstance(description, str) and description:
+                return f"HTTP {status} ({error}: {description})"
+            return f"HTTP {status} ({error})"
+    return f"HTTP status {status}"
+
+
 def _parse_entry(entry: Any) -> TempoDay | None:
     """Parse one calendar entry, or return None if it is malformed."""
     if not isinstance(entry, dict):
@@ -131,7 +148,9 @@ class RteClient:
             "GET", url, {"Authorization": f"Bearer {token}"}, None
         )
         if not 200 <= status < 300:
-            raise RteError(f"Calendars request failed with HTTP status {status}")
+            raise RteError(
+                f"Calendars request failed: {_describe_error(status, payload)}"
+            )
         return _parse_calendars(payload)
 
     async def _async_get_token(self) -> str:
@@ -144,10 +163,16 @@ class RteClient:
         credentials = f"{self._client_id}:{self._client_secret}".encode()
         basic = base64.b64encode(credentials).decode("ascii")
         status, payload = await self._async_fetch(
-            "POST", TOKEN_URL, {"Authorization": f"Basic {basic}"}, None
+            "POST",
+            TOKEN_URL,
+            {"Authorization": f"Basic {basic}"},
+            # The RTE authorization server requires the client credentials
+            # grant in the request body; without it every token request
+            # fails with a bare HTTP 400 (verified against the live server).
+            {"grant_type": "client_credentials"},
         )
         if not 200 <= status < 300:
-            raise RteError(f"Token request failed with HTTP status {status}")
+            raise RteError(f"Token request failed: {_describe_error(status, payload)}")
         token = payload.get("access_token") if isinstance(payload, dict) else None
         if not isinstance(token, str) or not token:
             raise RteError("Token response is missing the access_token")
