@@ -53,6 +53,32 @@ def test_detect_mode_empty_values_are_not_signals(teleinfo):
     assert teleinfo.detect_mode(attributes) is teleinfo.TicMode.STANDARD
 
 
+def test_detect_mode_zero_values_are_not_signals(teleinfo):
+    """v2 firmware answers the other mode's attrs with zeros/empty bytes."""
+    attributes = {0x0200: "", 0x0201: 0, 0x0203: 0, 0x0217: b"\x00" * 8}
+    assert teleinfo.detect_mode(attributes) is teleinfo.TicMode.UNKNOWN
+
+
+def test_detect_mode_meaningful_history_value_wins_over_zeros(teleinfo):
+    attributes = {0x0001: "ROUG", 0x0200: "", 0x0201: 0}
+    assert teleinfo.detect_mode(attributes) is teleinfo.TicMode.HISTORIQUE
+
+
+def test_normalize_decodes_byte_string_attributes(teleinfo):
+    """Firmware may answer string attributes with raw bytes."""
+    frame = teleinfo.normalize({0x0200: b"HEURE PLEINE BLEUE", 0x0300: 1})
+    assert frame.mode is teleinfo.TicMode.STANDARD
+    assert frame.today_color is teleinfo.TempoColor.BLUE
+    assert frame.current_period is teleinfo.Period.HP
+
+
+def test_normalize_cleans_truncated_tariff_label(teleinfo):
+    """OPTARIF can come back truncated like 'BBR(' on the v2 firmware."""
+    frame = teleinfo.normalize({0x0000: "BBR(", 0x0001: "ROUG"})
+    assert frame.mode is teleinfo.TicMode.HISTORIQUE
+    assert frame.tariff_label == "BBR"
+
+
 # --- color / period text parsing ------------------------------------------
 
 

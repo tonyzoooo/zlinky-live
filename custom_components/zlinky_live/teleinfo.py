@@ -144,6 +144,9 @@ def _attr_str(attributes: dict[int, Any], attr_id: int) -> str | None:
     value = attributes.get(attr_id)
     if value is None:
         return None
+    if isinstance(value, (bytes, bytearray)):
+        # Some firmware answers string attributes with raw bytes.
+        return bytes(value).decode("ascii", errors="ignore").strip("\x00").strip()
     return str(value).strip()
 
 
@@ -163,8 +166,21 @@ def _ptec_history_signal(metering: dict[int, Any]) -> bool:
 
 
 def _has_values(attributes: dict[int, Any], attr_ids) -> bool:
-    """True when any of `attr_ids` holds a non-empty value."""
-    return any(attributes.get(attr_id) not in (None, "") for attr_id in attr_ids)
+    """True when any of `attr_ids` holds a meaningful value.
+
+    The v2 firmware answers the other mode's attributes with zeros, empty
+    strings or null bytes — those must not count as presence signals.
+    """
+    for attr_id in attr_ids:
+        value = attributes.get(attr_id)
+        if value is None or value == "":
+            continue
+        if isinstance(value, (int, float)) and value == 0:
+            continue
+        if isinstance(value, (bytes, bytearray)) and not any(value):
+            continue
+        return True
+    return False
 
 
 def detect_mode(
@@ -318,7 +334,9 @@ def normalize(
         if metering:
             frame.indexes_wh.update(parse_metering_indexes(metering, mode))
     elif mode is TicMode.HISTORIQUE:
-        frame.tariff_label = _attr_str(attributes, ATTR_TARIFF_OPTION)
+        label = _attr_str(attributes, ATTR_TARIFF_OPTION)
+        # Firmware quirk: OPTARIF can come back truncated like 'BBR('.
+        frame.tariff_label = label.rstrip("(") if label else label
         frame.tomorrow_color = parse_color_text(
             _attr_str(attributes, ATTR_TOMORROW_COLOR)
         )

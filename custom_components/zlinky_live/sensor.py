@@ -43,30 +43,37 @@ class ZLinkySensorEntityDescription(SensorEntityDescription):
     state_icons: dict[str, str] | None = None
 
 
-_TEMPO_COLOR_ICONS = {
-    "blue": "mdi:snowflake",
-    "white": "mdi:weather-partly-cloudy",
-    "red": "mdi:fire",
+# Tempo color icons: good / neutral / bad day. Today uses solid icons,
+# tomorrow the outline variants.
+_TODAY_COLOR_ICONS = {
+    "blue": "mdi:thumb-up",
+    "white": "mdi:minus-circle",
+    "red": "mdi:alert",
+}
+_TOMORROW_COLOR_ICONS = {
+    "blue": "mdi:thumb-up-outline",
+    "white": "mdi:minus-circle-outline",
+    "red": "mdi:alert-outline",
 }
 
 SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
     ZLinkySensorEntityDescription(
         key="today_color",
         name="Today color",
-        icon="mdi:palette",
+        icon="mdi:help-circle",
         device_class=SensorDeviceClass.ENUM,
         options=["blue", "white", "red", "unknown"],
         value_fn=lambda frame: _enum_value(frame.today_color),
-        state_icons=_TEMPO_COLOR_ICONS,
+        state_icons=_TODAY_COLOR_ICONS,
     ),
     ZLinkySensorEntityDescription(
         key="tomorrow_color",
         name="Tomorrow color",
-        icon="mdi:palette-outline",
+        icon="mdi:help-circle-outline",
         device_class=SensorDeviceClass.ENUM,
         options=["blue", "white", "red", "unknown"],
         value_fn=lambda frame: _enum_value(frame.tomorrow_color),
-        state_icons=_TEMPO_COLOR_ICONS,
+        state_icons=_TOMORROW_COLOR_ICONS,
     ),
     ZLinkySensorEntityDescription(
         key="current_period",
