@@ -26,14 +26,14 @@ for a ready-to-paste dashboard (live consumption vs grid energy indexes).
 
 ## Roadmap
 
-| Phase | Content |
-|---|---|
-| 0 | Repo scaffold, parsing core, tests, fixture tooling (current) |
-| 1 | Core integration: config flow, ZHA cluster listener, mode detection, base sensors |
-| 2 | Tariffs: Tempo color decoding, RTE API forecast, calendar entity |
-| 3 | Energy dashboard wiring, tariff prices, day counters |
-| 4 | `zlinky-live-card` Lovelace card |
-| 5 | Release: GitHub releases + HACS custom repository |
+| Phase | Content | Status |
+|---|---|---|
+| 0 | Repo scaffold, parsing core, tests, fixture tooling | Done |
+| 1 | Core integration: config flow, ZHA access, hybrid polling, base sensors | Done — validated on real hardware (ZLinky_TIC v2, history/Tempo) |
+| 2 | RTE/Enedis data: tomorrow color fallback (firmware gap), forecast D+2..D+15, coherence cross-check, auth options flow, calendar entity, day counters | **Next** |
+| 3 | Energy dashboard wiring, tariff prices | Planned |
+| 4 | `zlinky-live-card` Lovelace card | Deferred (standard dashboard chosen for now) |
+| 5 | Release: GitHub releases + HACS custom repository | Done; HACS default store submission later |
 
 ## Development
 
