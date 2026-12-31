@@ -156,6 +156,17 @@ def test_normalize_tariff_period_unparseable(teleinfo):
     assert frame.today_color is None
 
 
+def test_normalize_power_exceedance(teleinfo):
+    """ADPS (0xFF66/0x0005) exposes the subscribed power exceedance warning."""
+    attributes = {0x0000: "BBR", 0x0300: 0, 0x0005: 2300}
+    frame = teleinfo.normalize(attributes, metering={0x0100: 1000})
+    assert frame.power_exceedance_va == 2300
+
+    del attributes[0x0005]
+    frame = teleinfo.normalize(attributes, metering={0x0100: 1000})
+    assert frame.power_exceedance_va is None
+
+
 def test_normalize_standard_with_metering(teleinfo, standard_fixture):
     attributes = teleinfo.attributes_from_json(standard_fixture["attributes"])
     frame = teleinfo.normalize(attributes, metering={0x0100: 1000})

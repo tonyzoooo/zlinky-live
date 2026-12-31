@@ -28,6 +28,7 @@ MANUFACTURER_CLUSTER_ID = 0xFF66
 ATTR_TARIFF_OPTION = 0x0000  # history: OPTARIF / standard: NGTF (both modes)
 ATTR_TOMORROW_COLOR = 0x0001  # history: DEMAIN (4 chars)
 ATTR_HPHC_SCHEDULE = 0x0002  # history: HHPHC
+ATTR_POWER_EXCEEDANCE = 0x0005  # history: ADPS, subscribed power exceedance
 ATTR_LINKY_STATUS = 0x0009  # MOTDETAT (from v13, mode unspecified)
 ATTR_TARIFF_PERIOD = 0x0010  # both modes (from v15)
 ATTR_ACQUISITION_TIME = 0x0100  # both modes (from v7)
@@ -334,6 +335,7 @@ class NormalizedFrame:
     days_remaining: dict[str, int] | None = None  # red/white/blue season quotas
     price_eur_kwh: float | None = None  # current TTC price, set by the price layer
     subscription_eur_year: float | None = None  # yearly subscription TTC, price layer
+    power_exceedance_va: int | None = None  # history ADPS warning value
 
 
 def normalize(
@@ -404,6 +406,13 @@ def normalize(
                 color = parse_color_text(text)
             if color is not None:
                 frame.today_color = color
+
+    # ADPS (history only): subscribed power exceedance warning. VERIFY:
+    # unit (VA per the Enedis teleinfo doc) and reset behavior against a
+    # real meter. 0 means no active exceedance.
+    value = _attr_int(attributes, ATTR_POWER_EXCEEDANCE)
+    if value is not None:
+        frame.power_exceedance_va = value
 
     if electrical:
         value = _attr_int(electrical, ATTR_APPARENT_POWER)

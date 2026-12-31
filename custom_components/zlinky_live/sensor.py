@@ -143,6 +143,14 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         suggested_display_precision=2,
         value_fn=lambda frame: frame.subscription_eur_year,
     ),
+    ZLinkySensorEntityDescription(
+        key="power_exceedance",
+        name="Power exceedance",
+        icon="mdi:flash-alert-outline",
+        native_unit_of_measurement="VA",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda frame: frame.power_exceedance_va,
+    ),
 )
 
 
