@@ -45,6 +45,10 @@ class ZLinkySensorEntityDescription(SensorEntityDescription):
     value_fn: Callable[[teleinfo.NormalizedFrame], Any]
     # State-dependent icons (e.g. red day -> fire); falls back to `icon`.
     state_icons: dict[str, str] | None = None
+    # Config entry option that must be enabled for this sensor to exist,
+    # so optional features do not clutter the device page with permanent
+    # "unknown" entities when switched off.
+    requires_option: str | None = None
 
 
 # Tempo color icons: good / neutral / bad day. Today uses solid icons,
@@ -105,6 +109,7 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         options=["ok", "mismatch", "unknown"],
         value_fn=lambda frame: frame.coherence or "unknown",
         entity_category=EntityCategory.DIAGNOSTIC,
+        requires_option="rte_enabled",
     ),
     ZLinkySensorEntityDescription(
         key="red_days_remaining",
@@ -112,6 +117,7 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         icon="mdi:alert-outline",
         native_unit_of_measurement="days",
         value_fn=lambda frame: (frame.days_remaining or {}).get("red"),
+        requires_option="rte_enabled",
     ),
     ZLinkySensorEntityDescription(
         key="white_days_remaining",
@@ -119,6 +125,7 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         icon="mdi:minus-circle-outline",
         native_unit_of_measurement="days",
         value_fn=lambda frame: (frame.days_remaining or {}).get("white"),
+        requires_option="rte_enabled",
     ),
     ZLinkySensorEntityDescription(
         key="blue_days_remaining",
@@ -126,6 +133,7 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         icon="mdi:thumb-up-outline",
         native_unit_of_measurement="days",
         value_fn=lambda frame: (frame.days_remaining or {}).get("blue"),
+        requires_option="rte_enabled",
     ),
     ZLinkySensorEntityDescription(
         key="energy_price",
@@ -134,6 +142,7 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         native_unit_of_measurement="EUR/kWh",
         suggested_display_precision=4,
         value_fn=lambda frame: frame.price_eur_kwh,
+        requires_option="prices_enabled",
     ),
     ZLinkySensorEntityDescription(
         key="subscription_price",
@@ -142,6 +151,7 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         native_unit_of_measurement="EUR/year",
         suggested_display_precision=2,
         value_fn=lambda frame: frame.subscription_eur_year,
+        requires_option="prices_enabled",
     ),
     ZLinkySensorEntityDescription(
         key="power_exceedance",
@@ -173,6 +183,8 @@ async def async_setup_entry(
     entities: list[SensorEntity] = [
         ZLinkySensor(coordinator, ieee, description)
         for description in SENSOR_DESCRIPTIONS
+        if not description.requires_option
+        or entry.options.get(description.requires_option, False)
     ]
     for label in _energy_labels(coordinator.data):
         entities.append(

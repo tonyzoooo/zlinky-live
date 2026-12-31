@@ -406,3 +406,36 @@ async def test_setup_does_not_block_on_slow_rte(
     gate.set()
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_optional_sensors_hidden_when_options_off(
+    hass, enable_custom_integrations, monkeypatch
+):
+    """Without the options, optional sensors are not created at all."""
+    monkeypatch.setattr(
+        zha_access, "get_clusters", lambda hass, ieee: history_clusters()
+    )
+    entry = await _make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    for key in (
+        "tempo_coherence",
+        "red_days_remaining",
+        "white_days_remaining",
+        "blue_days_remaining",
+        "energy_price",
+        "subscription_price",
+    ):
+        entity_id = registry.async_get_entity_id(
+            Platform.SENSOR, DOMAIN, f"{ZLINKY_IEEE}_{key}"
+        )
+        assert entity_id is None, key
+
+    # Core sensors are still there.
+    for key in ("today_color", "current_period", "tic_mode"):
+        entity_id = registry.async_get_entity_id(
+            Platform.SENSOR, DOMAIN, f"{ZLINKY_IEEE}_{key}"
+        )
+        assert entity_id is not None, key
