@@ -10,7 +10,12 @@ Home Assistant custom integration for the [LiXee ZLinky_TIC](https://github.com/
 
 ## Status
 
-**Phase 0 — scaffold.** Repo structure, integration skeleton, pure teleinfo parsing core with a pytest suite, and fixture-capture tooling. Not yet installable in Home Assistant.
+**Phase 1 — core integration (code complete, awaiting on-hardware validation).**
+Config flow (v1/v2 device picker), ZHA access layer, polling reader and the
+first sensors (today/tomorrow color, current period, TIC mode — the data ZHA
+does not map on the ZLinky) are implemented and tested: 64 pure-venv tests +
+11 HA-venv tests (`make test` / `make test-ha`). Not yet validated against the
+real meter.
 
 ## Roadmap
 
