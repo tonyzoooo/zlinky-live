@@ -2,18 +2,18 @@
 
 Home Assistant custom integration for the [LiXee ZLinky_TIC](https://github.com/fairecasoimeme/Zlinky_TIC) (Zigbee Linky teleinfo gateway).
 
-- Reads the meter through **ZHA** (LiXee manufacturer cluster `0xFF66`) — no Zigbee2MQTT needed.
-- **Any tariff contract**: Base, Heures Creuses / Heures Pleines, Tempo — consumption is normalized the same way for all of them.
+- Reads the meter through **ZHA** (LiXee manufacturer cluster `0xFF66`) - no Zigbee2MQTT needed.
+- **Any tariff contract**: Base, Heures Creuses / Heures Pleines, Tempo - consumption is normalized the same way for all of them.
 - **Both TIC modes supported** (`historique` and `standard`), normalized into the same entities.
 - **EDF Tempo** (when subscribed): colors from the meter itself (today/tomorrow, works offline), plus D+2..D+15 forecast via the RTE Tempo API (optional).
 - Energy-dashboard-ready sensors and a Lovelace card (planned).
 
 ## Status
 
-**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo) — v0.1.1.
+**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo) - v0.1.1.
 Phase 2b (hybrid polling) shipped in v0.2.0.**
 Config flow (v1/v2 device picker), ZHA access layer and the first sensors
-(today/tomorrow color, current period, TIC mode — the data ZHA does not map
+(today/tomorrow color, current period, TIC mode - the data ZHA does not map
 on the ZLinky) are implemented, tested and confirmed working against the real
 meter: 71 pure-venv tests + 15 HA-venv tests (`make test` / `make test-ha`).
 
@@ -29,7 +29,7 @@ for a ready-to-paste dashboard (live consumption vs grid energy indexes).
 | Phase | Content | Status |
 |---|---|---|
 | 0 | Repo scaffold, parsing core, tests, fixture tooling | Done |
-| 1 | Core integration: config flow, ZHA access, hybrid polling, base sensors | Done — validated on real hardware (ZLinky_TIC v2, history/Tempo) |
+| 1 | Core integration: config flow, ZHA access, hybrid polling, base sensors | Done - validated on real hardware (ZLinky_TIC v2, history/Tempo) |
 | 2 | RTE/Enedis data: tomorrow color fallback (firmware gap), forecast D+2..D+15, coherence cross-check, auth options flow, calendar entity, day counters | **Next** |
 | 3 | Energy dashboard wiring, tariff prices | Planned |
 | 4 | `zlinky-live-card` Lovelace card | Deferred (standard dashboard chosen for now) |
@@ -42,7 +42,7 @@ replaces flake8/black/isort). Common tasks are in the `Makefile`:
 
 ```bash
 make install   # create .venv and install dev tools (pytest, ruff)
-make check     # lint + format check + tests + compile check — same as CI
+make check     # lint + format check + tests + compile check - same as CI
 make format    # auto-fix lint issues and reformat
 make test      # run pytest only
 ```
@@ -66,7 +66,7 @@ make test-ha   # HA-dependent tests (config flow, ZHA access layer)
 
 Pure parsing tests keep running in `.venv` via `make test` / `make check`.
 Note: HA 2026.10+ re-architected ZHA around a new `zha` package wrapping
-zigpy 2.3 — the ZHA access layer targets the APIs of the HA version running
+zigpy 2.3 - the ZHA access layer targets the APIs of the HA version running
 in production (see scratch notes / code comments).
 
 ## Capturing real meter data
@@ -81,4 +81,4 @@ the synthetic example fixtures in `tests/fixtures/`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).

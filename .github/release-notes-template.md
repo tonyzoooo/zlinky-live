@@ -4,11 +4,12 @@ HACS displays these notes in its update dialog, so write them for **users**, not
 
 ## Rules
 
-- Title: `vX.Y.Z — short user-facing summary` (no jargon like "PTEC raw read")
+- Title: `vX.Y.Z - short user-facing summary` (no jargon like "PTEC raw read")
 - Lead with what the user sees or gains; put technical detail last or omit it
 - Bullets describe visible effects ("Today's color now populates"), not mechanisms ("read via raw zigpy API")
 - End with the update instruction: `HACS → ZLinky Live → Redownload, then restart Home Assistant`
 - No emoji; keep it short (5-10 lines)
+- No em dashes (—): use commas, colons or hyphens instead
 - Thank users when a fix came from their bug report
 
 ## Template
