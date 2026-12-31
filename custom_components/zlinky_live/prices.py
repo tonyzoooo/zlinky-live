@@ -172,17 +172,22 @@ class PriceBook:
     async def async_load(self) -> None:
         """Fetch and parse all three CSVs, tolerating individual failures.
 
-        Populates ``errors`` with one entry per failed option and
-        raises PriceError only if all three options fail.
+        Populates ``errors`` with one entry per failed option. Previously
+        loaded grids are kept for options that fail or return no usable
+        rows, so a transient failure never wipes working price data.
+        PriceError is raised only when nothing is available at all.
         """
         self.errors = {}
-        grids: dict[str, list[PriceGrid]] = {}
+        grids: dict[str, list[PriceGrid]] = dict(self._grids)
         for option, url in _OPTION_URLS.items():
             try:
                 status, body = await self._fetch_text(url)
                 if not 200 <= status < 300:
                     raise PriceError(f"HTTP status {status} for {url}")
-                grids[option] = _parse_grids(option, body)
+                parsed = _parse_grids(option, body)
+                if not parsed:
+                    raise PriceError(f"No usable price rows in {url}")
+                grids[option] = parsed
             except Exception as err:
                 self.errors[option] = str(err)
         if not grids:

@@ -465,3 +465,45 @@ def test_utf8_bom_prefix_is_tolerated():
     asyncio.run(book.async_load())
     assert book.errors == {}
     assert book.price_for("tempo", date(2026, 1, 15), 9, "hc", "blue") == 0.11
+
+
+def test_failed_reload_keeps_previous_grids():
+    """A total failure on a later load must not wipe working prices."""
+    book, fetch = _make_book()
+    asyncio.run(book.async_load())
+    on = date(2026, 1, 15)
+    assert book.price_for("tempo", on, 9, "hc", "blue") == 0.11
+
+    fetch.responses[prices.TEMPO_URL] = OSError("network unreachable")
+    fetch.responses[prices.BASE_URL] = (500, "server error")
+    fetch.responses[prices.HPHC_URL] = (404, "not found")
+    # No PriceError: previous grids are still available.
+    asyncio.run(book.async_load())
+    assert set(book.errors) == {"tempo", "base", "hphc"}
+    assert book.price_for("tempo", on, 9, "hc", "blue") == 0.11
+    assert book.price_for("base", on, 9, "base", None) == 0.13
+
+
+def test_empty_parse_on_reload_keeps_previous_grid():
+    """A 200 response with no usable rows counts as a failure."""
+    book, fetch = _make_book()
+    asyncio.run(book.async_load())
+    on = date(2026, 1, 15)
+    assert book.price_for("hphc", on, 9, "hc", None) == 0.10
+
+    fetch.responses[prices.HPHC_URL] = (200, "garbage\nnot;a;csv\n")
+    asyncio.run(book.async_load())
+    assert "hphc" in book.errors
+    assert book.price_for("hphc", on, 9, "hc", None) == 0.10
+
+
+def test_empty_parse_on_first_load_raises_when_nothing_available():
+    """Unparseable payloads on a fresh book still raise PriceError."""
+    book, _ = _make_book(
+        tempo=(200, "garbage"),
+        base=(200, "garbage"),
+        hphc=(200, "garbage"),
+    )
+    with pytest.raises(prices.PriceError):
+        asyncio.run(book.async_load())
+    assert set(book.errors) == {"tempo", "base", "hphc"}

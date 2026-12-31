@@ -439,3 +439,54 @@ async def test_optional_sensors_hidden_when_options_off(
             Platform.SENSOR, DOMAIN, f"{ZLINKY_IEEE}_{key}"
         )
         assert entity_id is not None, key
+
+
+async def test_rte_empty_fetch_keeps_previous_days(
+    hass, enable_custom_integrations, monkeypatch
+):
+    """An empty RTE payload must not wipe previously fetched days."""
+    from pytest_homeassistant_custom_component.common import (
+        async_fire_time_changed,
+    )
+
+    today = dt_util.now().date()
+    calls = 0
+
+    class FlakyRteClient:
+        def __init__(self, client_id, client_secret, fetch):
+            pass
+
+        async def async_get_calendars(self, start, end):
+            nonlocal calls
+            calls += 1
+            if calls > 1:
+                return []
+            return [
+                rte_module.TempoDay(date=today, color=TempoColor.BLUE),
+                rte_module.TempoDay(
+                    date=today + timedelta(days=1), color=TempoColor.RED
+                ),
+            ]
+
+    monkeypatch.setattr(rte_module, "RteClient", FlakyRteClient)
+    monkeypatch.setattr(
+        zha_access, "get_clusters", lambda hass, ieee: history_clusters()
+    )
+    entry = await _make_entry(
+        hass,
+        options={
+            "rte_enabled": True,
+            "rte_client_id": "id",
+            "rte_client_secret": "secret",
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.rte_days.get(today) is TempoColor.BLUE
+
+    # The 6h refresh returns an empty payload: previous days are kept.
+    async_fire_time_changed(hass, dt_util.now() + timedelta(hours=6, seconds=1))
+    await hass.async_block_till_done()
+    assert calls >= 2
+    assert entry.runtime_data.rte_days.get(today) is TempoColor.BLUE
+    assert entry.runtime_data.rte_days.get(today + timedelta(days=1)) is TempoColor.RED

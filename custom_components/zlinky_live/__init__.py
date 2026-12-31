@@ -248,6 +248,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             except RteError as err:
                 _LOGGER.warning("RTE Tempo fetch failed: %s", err)
                 return
+        if not days:
+            # Keep the previous forecast: an empty payload usually means
+            # a transient API issue or an unparseable response, not a
+            # real empty calendar.
+            _LOGGER.warning("RTE Tempo fetch returned no usable days")
+            return
         rte_days.clear()
         rte_days.update({day.date: day.color for day in days})
         rte_counters = teleinfo.days_remaining(rte_days, today)
