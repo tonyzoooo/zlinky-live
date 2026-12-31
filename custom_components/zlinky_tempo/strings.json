@@ -1,0 +1,20 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Select your ZLinky",
+        "description": "Choose the LiXee ZLinky_TIC device paired in ZHA.",
+        "data": {
+          "device_id": "ZLinky device"
+        }
+      }
+    },
+    "error": {
+      "no_zlinky_found": "No LiXee ZLinky_TIC device found in ZHA. Pair it first.",
+      "unknown_device": "This device is no longer available."
+    },
+    "abort": {
+      "already_configured": "This ZLinky is already configured."
+    }
+  }
+}

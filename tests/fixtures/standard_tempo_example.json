@@ -1,0 +1,23 @@
+{
+  "metadata": {
+    "source": "synthetic-example",
+    "captured_at": "2026-01-01T00:00:00+01:00",
+    "device": "LiXee ZLinky_TIC",
+    "firmware": "unknown",
+    "tic_mode": "standard",
+    "note": "Synthetic example for the test suite. Replace with a real capture (see scripts/capture_fixtures.md). STGE 0x0000000B decodes as today RED, tomorrow WHITE."
+  },
+  "attributes": {
+    "0x0200": "HP ROUGE",
+    "0x0201": 5,
+    "0x0202": "H260101000000",
+    "0x0203": 123456,
+    "0x0204": 0,
+    "0x0205": 0,
+    "0x0206": 0,
+    "0x0217": "0000000B",
+    "0x0225": 100,
+    "0x0226": 101,
+    "0x0300": 1
+  }
+}

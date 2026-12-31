@@ -1,0 +1,18 @@
+{
+  "metadata": {
+    "source": "synthetic-example",
+    "captured_at": "2026-01-01T00:00:00+01:00",
+    "device": "LiXee ZLinky_TIC",
+    "firmware": "unknown",
+    "tic_mode": "historique",
+    "note": "Synthetic example for the test suite. Replace with a real capture (see scripts/capture_fixtures.md)."
+  },
+  "attributes": {
+    "0x0000": "BBR",
+    "0x0001": "ROUG",
+    "0x0002": 67,
+    "0x0009": "000000",
+    "0x0100": 1,
+    "0x0300": 0
+  }
+}
