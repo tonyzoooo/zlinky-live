@@ -378,8 +378,6 @@ def normalize(
             frame.indexes_wh.update(
                 parse_metering_indexes(metering, mode, frame.tariff_label)
             )
-        # Fallback when PTEC is unavailable: today's color from yesterday's
-        # persisted DEMAIN or the RTE calendar (phase 2).
 
     if metering and mode is not TicMode.STANDARD:
         # PTEC (0x0702/0x0020) gives today's period + color directly
@@ -390,6 +388,22 @@ def normalize(
             frame.current_period = period
         if color is not None:
             frame.today_color = color
+
+    # Fallback period/color source: linky_tariff_period (0xFF66/0x0010,
+    # firmware v15+). VERIFY: exact content format against a real meter.
+    # Parsed with the same tolerant helpers and only used when the primary
+    # sources (PTEC in history mode, LTARF/STGE in standard mode) gave
+    # nothing, so it can never override meter-direct data.
+    if frame.current_period is None or frame.today_color is None:
+        text = _attr_str(attributes, ATTR_TARIFF_PERIOD)
+        period, color = parse_ptec(text)
+        if frame.current_period is None and period is not None:
+            frame.current_period = period
+        if frame.today_color is None:
+            if color is None:
+                color = parse_color_text(text)
+            if color is not None:
+                frame.today_color = color
 
     if electrical:
         value = _attr_int(electrical, ATTR_APPARENT_POWER)

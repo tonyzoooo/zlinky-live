@@ -13,7 +13,7 @@ Home Assistant custom integration for the [LiXee ZLinky_TIC](https://github.com/
 **Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0.**
 Config flow (v1/v2 device picker), ZHA access layer, hybrid polling and the
 sensors are implemented, tested and confirmed working against the real
-meter: 116 pure-venv tests + 27 HA-venv tests (`make test` / `make test-ha`).
+meter: 119 pure-venv tests + 27 HA-venv tests (`make test` / `make test-ha`).
 
 Sensors: today/tomorrow color, current period, TIC mode, Tempo coherence
 (diagnostic), per-tier energy indexes, total consumption (the v2 firmware

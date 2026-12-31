@@ -35,6 +35,7 @@ DEFAULT_SLOW_INTERVAL = 600.0
 MANUFACTURER_ATTRS = [
     teleinfo.ATTR_TARIFF_OPTION,
     teleinfo.ATTR_TOMORROW_COLOR,
+    teleinfo.ATTR_TARIFF_PERIOD,
     teleinfo.ATTR_LINKY_MODE,
     teleinfo.ATTR_LTARF,
     teleinfo.ATTR_NTARF,

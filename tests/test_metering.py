@@ -130,6 +130,32 @@ def test_normalize_history_hchp_contract(teleinfo):
     assert frame.today_color is None
 
 
+def test_normalize_tariff_period_fallback(teleinfo):
+    """0xFF66/0x0010 fills period/color when PTEC gave nothing."""
+    attributes = {0x0000: "BBR", 0x0300: 0, 0x0010: "HCJB"}
+    frame = teleinfo.normalize(attributes, metering={0x0100: 1000})
+    assert frame.mode is teleinfo.TicMode.HISTORIQUE
+    assert frame.current_period is teleinfo.Period.HC
+    assert frame.today_color is teleinfo.TempoColor.BLUE
+
+
+def test_normalize_tariff_period_never_overrides_ptec(teleinfo):
+    """The fallback only fills gaps; PTEC always wins."""
+    attributes = {0x0000: "BBR", 0x0300: 0, 0x0010: "HCJB"}
+    metering = {0x0020: "HPJR", 0x0100: 1000}
+    frame = teleinfo.normalize(attributes, metering=metering)
+    assert frame.current_period is teleinfo.Period.HP
+    assert frame.today_color is teleinfo.TempoColor.RED
+
+
+def test_normalize_tariff_period_unparseable(teleinfo):
+    """An unrecognized 0x0010 content leaves period/color unknown."""
+    attributes = {0x0000: "BBR", 0x0300: 0, 0x0010: "????"}
+    frame = teleinfo.normalize(attributes, metering={0x0100: 1000})
+    assert frame.current_period is None
+    assert frame.today_color is None
+
+
 def test_normalize_standard_with_metering(teleinfo, standard_fixture):
     attributes = teleinfo.attributes_from_json(standard_fixture["attributes"])
     frame = teleinfo.normalize(attributes, metering={0x0100: 1000})
