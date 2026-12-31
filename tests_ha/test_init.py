@@ -3,21 +3,25 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 
 from helpers import history_clusters
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.zlinky_live import rte as rte_module
 from custom_components.zlinky_live import zha_access
 from custom_components.zlinky_live.const import DOMAIN
+from custom_components.zlinky_live.teleinfo import TempoColor
 
 ZLINKY_IEEE = "00:11:22:33:44:55:66:77"
 
 
-async def _make_entry(hass) -> MockConfigEntry:
+async def _make_entry(hass, options: dict | None = None) -> MockConfigEntry:
     zha_entry = MockConfigEntry(domain="zha", data={})
     zha_entry.add_to_hass(hass)
     device = dr.async_get(hass).async_get_or_create(
@@ -31,6 +35,7 @@ async def _make_entry(hass) -> MockConfigEntry:
         domain=DOMAIN,
         data={"device_id": device.id},
         unique_id=device.id,
+        options=options or {},
     )
     entry.add_to_hass(hass)
     return entry
@@ -118,6 +123,132 @@ async def test_attribute_event_updates_sensors(
     await asyncio.sleep(0)
     await hass.async_block_till_done()
     assert entry.runtime_data.coordinator.data.apparent_power_va == 420
+
+
+def _fake_rte_client(today_color: TempoColor, tomorrow_color: TempoColor):
+    """Build a fake RteClient class returning fixed calendar days."""
+    today = dt_util.now().date()
+
+    class FakeRteClient:
+        def __init__(self, client_id, client_secret, fetch):
+            pass
+
+        async def async_get_calendars(self, start, end):
+            return [
+                rte_module.TempoDay(date=today, color=today_color),
+                rte_module.TempoDay(
+                    date=today + timedelta(days=1), color=tomorrow_color
+                ),
+            ]
+
+    return FakeRteClient
+
+
+async def test_rte_tomorrow_fallback_and_coherence(
+    hass, enable_custom_integrations, monkeypatch
+):
+    """RTE fills tomorrow's color when the meter has none; coherence ok."""
+    monkeypatch.setattr(
+        rte_module, "RteClient", _fake_rte_client(TempoColor.BLUE, TempoColor.RED)
+    )
+    clusters = history_clusters()
+    clusters[0xFF66]._values.pop(0x0001, None)  # meter exposes no DEMAIN
+    monkeypatch.setattr(zha_access, "get_clusters", lambda hass, ieee: clusters)
+    entry = await _make_entry(
+        hass,
+        options={
+            "rte_enabled": True,
+            "rte_client_id": "id",
+            "rte_client_secret": "secret",
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    frame = entry.runtime_data.coordinator.data
+    assert frame.tomorrow_color is TempoColor.RED
+    assert frame.tomorrow_color_source == "rte"
+    assert frame.coherence == "ok"  # meter PTEC blue, RTE today blue
+
+    registry = er.async_get(hass)
+    tomorrow_id = registry.async_get_entity_id(
+        Platform.SENSOR, DOMAIN, f"{ZLINKY_IEEE}_tomorrow_color"
+    )
+    assert hass.states.get(tomorrow_id).state == "red"
+    coherence_id = registry.async_get_entity_id(
+        Platform.SENSOR, DOMAIN, f"{ZLINKY_IEEE}_tempo_coherence"
+    )
+    assert hass.states.get(coherence_id).state == "ok"
+
+
+async def test_rte_coherence_mismatch_and_meter_priority(
+    hass, enable_custom_integrations, monkeypatch
+):
+    """Meter and RTE disagree: flagged, and the meter keeps priority."""
+    monkeypatch.setattr(
+        rte_module, "RteClient", _fake_rte_client(TempoColor.RED, TempoColor.BLUE)
+    )
+    monkeypatch.setattr(
+        zha_access, "get_clusters", lambda hass, ieee: history_clusters()
+    )
+    entry = await _make_entry(
+        hass,
+        options={
+            "rte_enabled": True,
+            "rte_client_id": "id",
+            "rte_client_secret": "secret",
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    frame = entry.runtime_data.coordinator.data
+    # Meter PTEC says blue today, RTE says red: mismatch flagged.
+    assert frame.coherence == "mismatch"
+    # Meter DEMAIN says red tomorrow: meter wins over RTE blue.
+    assert frame.tomorrow_color is TempoColor.RED
+    assert frame.tomorrow_color_source == "meter"
+
+    registry = er.async_get(hass)
+    coherence_id = registry.async_get_entity_id(
+        Platform.SENSOR, DOMAIN, f"{ZLINKY_IEEE}_tempo_coherence"
+    )
+    assert hass.states.get(coherence_id).state == "mismatch"
+
+
+async def test_consumption_sensors(hass, enable_custom_integrations, monkeypatch):
+    """Energy indexes, total consumption and live power are exposed."""
+    monkeypatch.setattr(
+        zha_access, "get_clusters", lambda hass, ieee: history_clusters()
+    )
+    entry = await _make_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+
+    def state_of(unique_id: str):
+        entity_id = registry.async_get_entity_id(Platform.SENSOR, DOMAIN, unique_id)
+        assert entity_id is not None, unique_id
+        state = hass.states.get(entity_id)
+        assert state is not None, unique_id
+        return state
+
+    # Fixture indexes (Wh): 1000001 + 2000002 + 300003 + 400004 + 500005 + 600006
+    total = state_of(f"{ZLINKY_IEEE}_energy_total")
+    assert total.state == "4800.021"
+    assert total.attributes["unit_of_measurement"] == "kWh"
+    assert total.attributes["device_class"] == "energy"
+    assert total.attributes["state_class"] == "total_increasing"
+
+    blue_off_peak = state_of(f"{ZLINKY_IEEE}_energy_bbrhcjb")
+    assert blue_off_peak.state == "1000.001"
+    assert blue_off_peak.attributes["unit_of_measurement"] == "kWh"
+
+    power = state_of(f"{ZLINKY_IEEE}_apparent_power")
+    assert power.state == "190"
+    assert power.attributes["unit_of_measurement"] == "VA"
+    assert power.attributes["device_class"] == "apparent_power"
 
 
 async def test_unload_removes_listeners(hass, enable_custom_integrations, monkeypatch):

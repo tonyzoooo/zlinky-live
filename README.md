@@ -10,18 +10,25 @@ Home Assistant custom integration for the [LiXee ZLinky_TIC](https://github.com/
 
 ## Status
 
-**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo) - v0.1.1.
-Phase 2b (hybrid polling) shipped in v0.2.0.**
-Config flow (v1/v2 device picker), ZHA access layer and the first sensors
-(today/tomorrow color, current period, TIC mode - the data ZHA does not map
-on the ZLinky) are implemented, tested and confirmed working against the real
-meter: 71 pure-venv tests + 15 HA-venv tests (`make test` / `make test-ha`).
+**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phase 2 partially shipped in v0.3.0.**
+Config flow (v1/v2 device picker), ZHA access layer, hybrid polling and the
+sensors are implemented, tested and confirmed working against the real
+meter: 92 pure-venv tests + 21 HA-venv tests (`make test` / `make test-ha`).
 
-Polling is hybrid: fast-changing attributes (PTEC, apparent power) every 30 s,
-slow-changing ones (Tempo colors, tariff option, mode, indexes) every 10 min,
-plus instant updates from zigpy attribute-report events when the firmware
-self-reports. Sensors carry state-dependent icons (red day → fire, HC → night,
-etc.). See [examples/lovelace-dashboard.yaml](examples/lovelace-dashboard.yaml)
+Sensors: today/tomorrow color, current period, TIC mode, Tempo coherence
+(diagnostic), per-tier energy indexes, total consumption (the v2 firmware
+leaves the standard summation at 0, so the total sums the tiers) and live
+apparent power. Polling is hybrid: fast-changing attributes (PTEC, apparent
+power) every 30 s, slow-changing ones (Tempo colors, tariff option, mode,
+indexes) every 10 min, plus instant updates from zigpy attribute-report
+events when the firmware self-reports.
+
+**RTE Tempo API (optional, v0.3.0):** enable it in the integration options
+with your free client ID/secret from data.rte-france.com. It fills tomorrow's
+color when the firmware does not expose it (v2 firmware gap) and cross-checks
+today's color against the meter; mismatches are flagged on the coherence
+sensor and in the logs instead of being silently resolved. Meter data always
+wins when present. See [examples/lovelace-dashboard.yaml](examples/lovelace-dashboard.yaml)
 for a ready-to-paste dashboard (live consumption vs grid energy indexes).
 
 ## Roadmap
@@ -30,7 +37,7 @@ for a ready-to-paste dashboard (live consumption vs grid energy indexes).
 |---|---|---|
 | 0 | Repo scaffold, parsing core, tests, fixture tooling | Done |
 | 1 | Core integration: config flow, ZHA access, hybrid polling, base sensors | Done - validated on real hardware (ZLinky_TIC v2, history/Tempo) |
-| 2 | RTE/Enedis data: tomorrow color fallback (firmware gap), forecast D+2..D+15, coherence cross-check, auth options flow, calendar entity, day counters | **Next** |
+| 2 | RTE/Enedis data: tomorrow color fallback, coherence cross-check, auth options flow (shipped in v0.3.0); forecast D+2..D+15, calendar entity, day counters | **In progress** |
 | 3 | Energy dashboard wiring, tariff prices | Planned |
 | 4 | `zlinky-live-card` Lovelace card | Deferred (standard dashboard chosen for now) |
 | 5 | Release: GitHub releases + HACS custom repository | Done; HACS default store submission later |

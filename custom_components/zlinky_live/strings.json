@@ -16,5 +16,21 @@
     "abort": {
       "already_configured": "This ZLinky is already configured."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "RTE Tempo API (optional)",
+        "description": "Enable the RTE API to fill tomorrow's color when the meter does not provide it, and to cross-check today's color. Create a free account at data.rte-france.com and subscribe to the 'Tempo like supply contract' API, then paste your credentials here. Leave the secret blank to keep the stored one.",
+        "data": {
+          "rte_enabled": "Enable RTE API",
+          "rte_client_id": "Client ID",
+          "rte_client_secret": "Client secret"
+        }
+      }
+    },
+    "error": {
+      "missing_credentials": "Client ID and secret are required when the RTE API is enabled."
+    }
   }
 }

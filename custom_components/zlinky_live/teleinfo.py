@@ -300,6 +300,9 @@ class NormalizedFrame:
     apparent_power_va: int | None = None
     indexes_wh: dict[str, int] = field(default_factory=dict)
     raw_attributes: dict[int, Any] = field(default_factory=dict)
+    # Set by the integration layer when RTE data is merged in.
+    tomorrow_color_source: str | None = None  # "meter" or "rte"
+    coherence: str | None = None  # "ok" | "mismatch" (meter vs RTE today color)
 
 
 def normalize(
@@ -342,6 +345,11 @@ def normalize(
         )
         if metering:
             frame.indexes_wh.update(parse_metering_indexes(metering, mode))
+            # Non-Tempo history contracts (BASE): single index on 0x0000.
+            if (frame.tariff_label or "").upper().startswith("BASE"):
+                base = _attr_int(metering, ATTR_METERING_BASE_INDEX)
+                if base is not None:
+                    frame.indexes_wh["BASE"] = base
         # Fallback when PTEC is unavailable: today's color from yesterday's
         # persisted DEMAIN or the RTE calendar (phase 2).
 

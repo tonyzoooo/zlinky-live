@@ -80,3 +80,49 @@ async def test_duplicate_aborts(hass, enable_custom_integrations):
     )
     assert result["type"] == FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+
+
+def _make_options_entry(hass) -> MockConfigEntry:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"device_id": "x"},
+        unique_id="x",
+        options={},
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def test_options_form(hass, enable_custom_integrations):
+    entry = _make_options_entry(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "init"
+
+
+async def test_options_missing_credentials(hass, enable_custom_integrations):
+    entry = _make_options_entry(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"rte_enabled": True, "rte_client_id": "", "rte_client_secret": ""},
+    )
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"] == {"base": "missing_credentials"}
+
+
+async def test_options_save(hass, enable_custom_integrations):
+    entry = _make_options_entry(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "rte_enabled": True,
+            "rte_client_id": "myid",
+            "rte_client_secret": "mysecret",
+        },
+    )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry.options["rte_enabled"] is True
+    assert entry.options["rte_client_id"] == "myid"
+    assert entry.options["rte_client_secret"] == "mysecret"

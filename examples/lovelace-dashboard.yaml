@@ -1,22 +1,29 @@
-# ZLinky Live — example dashboard (standard HA cards, no custom card needed).
+# ZLinky Live - example dashboard (standard HA cards, no custom card needed).
 #
 # HOW TO USE
-#   1. Find your entity IDs: Settings → Devices & Services → Devices →
-#      your ZLinky → click each entity (the ID is under the pencil icon).
+#   1. Find your entity IDs: Settings -> Devices & Services -> Devices ->
+#      your ZLinky -> click each entity (the ID is under the pencil icon).
 #   2. Replace every CAPS placeholder below with your entity IDs.
-#      Our 4 sensors default to (adapt if you renamed them):
+#      Since v0.3.0 the integration exposes its own consumption sensors,
+#      whose default IDs look like (adapt to your device name):
+#        sensor.zlinky_tic_total_consumption   (sum of all tier indexes)
+#        sensor.zlinky_tic_apparent_power      (live VA)
+#        sensor.zlinky_tic_blue_off_peak       (per-tier kWh indexes)
 #        sensor.zlinky_tic_today_color
 #        sensor.zlinky_tic_tomorrow_color
 #        sensor.zlinky_tic_current_period
 #        sensor.zlinky_tic_tic_mode
-#   3. Paste: create a dashboard (Settings → Dashboards → Add dashboard),
-#      open it → pencil (edit) → ⋮ → "Raw configuration editor", paste
-#      this whole file, save.
+#      The ZHA entities for the same indexes also work if you prefer them.
+#   3. Paste: create a dashboard (Settings -> Dashboards -> Add dashboard),
+#      open it -> pencil (edit) -> three-dot menu -> "Raw configuration editor",
+#      paste this whole file, save.
 #
 # Grid energy vs consumption:
 #   - "Live consumption" = instantaneous apparent power (VA) from the ZLinky.
-#   - "Grid energy indexes" = cumulative kWh drawn from the grid (the Linky
-#     only sees grid energy; self-consumed solar is invisible to it).
+#   - "Total consumption" = sum of all tier indexes in kWh. Use this one for
+#     the HA Energy dashboard: on the v2 firmware the standard "summation
+#     delivered" attribute stays at 0, so ZHA's global counter reads 0.
+#   - The Linky only sees grid energy; self-consumed solar is invisible to it.
 
 title: ZLinky Live
 views:
@@ -47,8 +54,10 @@ views:
             name: TIC mode
 
       - type: entities
-        title: Grid energy indexes (kWh)
+        title: Consumption
         entities:
+          - entity: sensor.ZLINKY_TOTAL_CONSUMPTION_KWH
+            name: Total (kWh)
           - entity: sensor.ZLINKY_INDEX_BBRHCJB
             name: Blue off-peak
           - entity: sensor.ZLINKY_INDEX_BBRHPJB
@@ -63,7 +72,7 @@ views:
             name: Red peak
 
       - type: history-graph
-        title: Consumption — last 24 h
+        title: Consumption - last 24 h
         hours_to_show: 24
         entities:
           - entity: sensor.ZLINKY_APPARENT_POWER_VA

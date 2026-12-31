@@ -79,6 +79,16 @@ def test_normalize_cleans_truncated_tariff_label(teleinfo):
     assert frame.tariff_label == "BBR"
 
 
+def test_normalize_base_contract_index(teleinfo):
+    """History BASE contract: single energy index on metering 0x0000."""
+    frame = teleinfo.normalize(
+        {0x0000: "BASE"}, metering={0x0000: 123456, 0x0020: "BASE"}
+    )
+    assert frame.mode is teleinfo.TicMode.HISTORIQUE
+    assert frame.tariff_label == "BASE"
+    assert frame.indexes_wh == {"BASE": 123456}
+
+
 # --- color / period text parsing ------------------------------------------
 
 

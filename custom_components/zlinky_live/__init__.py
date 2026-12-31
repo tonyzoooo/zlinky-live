@@ -21,6 +21,8 @@ _LOGGER = logging.getLogger(__name__)
 
 POLL_FAST_INTERVAL = timedelta(seconds=30)
 POLL_SLOW_INTERVAL = timedelta(minutes=10)
+RTE_REFRESH_INTERVAL = timedelta(hours=6)
+RTE_FORECAST_DAYS = 15
 
 
 @dataclass
@@ -56,6 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     from . import zha_access
     from .reader import ZLinkyReader
+    from .rte import RteClient, RteError
 
     device_id = entry.data["device_id"]
     ieee = _zha_ieee_from_device(hass, device_id)
@@ -76,7 +79,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         frame = await reader.poll_fast()
         if frame is None:
             raise UpdateFailed("No data could be read from the ZLinky")
-        return frame
+        return _merge(frame)
 
     coordinator = DataUpdateCoordinator(
         hass,
@@ -93,15 +96,73 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     cleanup: list[Callable[[], None]] = []
 
+    # Optional RTE Tempo API fallback (configured via the options flow).
+    # Fills tomorrow's color when the firmware does not expose it and
+    # cross-checks today's color against the meter.
+    from homeassistant.util import dt as dt_util
+
+    rte_days: dict[Any, Any] = {}
+    rte_client: RteClient | None = None
+    if entry.options.get("rte_enabled"):
+        client_id = str(entry.options.get("rte_client_id", ""))
+        client_secret = str(entry.options.get("rte_client_secret", ""))
+        if client_id and client_secret:
+            from homeassistant.helpers.aiohttp_client import (
+                async_get_clientsession,
+            )
+
+            session = async_get_clientsession(hass)
+
+            async def _fetch(
+                method: str,
+                url: str,
+                headers: dict[str, str],
+                json_body: dict | None,
+            ) -> tuple[int, Any]:
+                async with session.request(
+                    method, url, headers=headers, json=json_body
+                ) as resp:
+                    return resp.status, await resp.json(content_type=None)
+
+            rte_client = RteClient(client_id, client_secret, _fetch)
+
+    last_coherence: str | None = None
+
+    def _merge(frame: teleinfo.NormalizedFrame) -> teleinfo.NormalizedFrame:
+        """Apply RTE data to a frame: tomorrow fallback + coherence check."""
+        nonlocal last_coherence
+        if not rte_days:
+            return frame
+        today = dt_util.now().date()
+        rte_today = rte_days.get(today)
+        rte_tomorrow = rte_days.get(today + timedelta(days=1))
+        if frame.tomorrow_color is None and rte_tomorrow is not None:
+            frame.tomorrow_color = rte_tomorrow
+            frame.tomorrow_color_source = "rte"
+        elif frame.tomorrow_color is not None:
+            frame.tomorrow_color_source = "meter"
+        if rte_today is not None and frame.today_color is not None:
+            frame.coherence = "ok" if frame.today_color is rte_today else "mismatch"
+        if frame.coherence != last_coherence:
+            if frame.coherence == "mismatch":
+                _LOGGER.warning(
+                    "Tempo color mismatch for today: meter says %s, RTE says %s",
+                    frame.today_color,
+                    rte_today,
+                )
+            last_coherence = frame.coherence
+        return frame
+
+    def _push(frame: teleinfo.NormalizedFrame) -> None:
+        coordinator.async_set_updated_data(_merge(frame))
+
     # Attribute-report events: instant updates when the firmware
     # self-reports (e.g. apparent power roughly every 18 s on the v2).
     def _make_handler(cluster_id: int) -> Callable[[int, Any], None]:
         def _handle(attr_id: int, value: Any) -> None:
             frame = reader.handle_attribute_update(cluster_id, attr_id, value)
             if frame is not None:
-                hass.loop.call_soon_threadsafe(
-                    coordinator.async_set_updated_data, frame
-                )
+                hass.loop.call_soon_threadsafe(_push, frame)
 
         return _handle
 
@@ -113,11 +174,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def _async_poll_slow(now: Any) -> None:
         frame = await reader.poll_slow()
         if frame is not None:
-            coordinator.async_set_updated_data(frame)
+            _push(frame)
 
     cleanup.append(
         async_track_time_interval(hass, _async_poll_slow, POLL_SLOW_INTERVAL)
     )
+
+    async def _async_refresh_rte(now: Any = None) -> None:
+        if rte_client is None:
+            return
+        today = dt_util.now().date()
+        try:
+            days = await rte_client.async_get_calendars(
+                today, today + timedelta(days=RTE_FORECAST_DAYS)
+            )
+        except RteError as err:
+            _LOGGER.warning("RTE Tempo fetch failed: %s", err)
+            return
+        rte_days.clear()
+        rte_days.update({day.date: day.color for day in days})
+        if coordinator.data is not None:
+            _push(coordinator.data)
 
     try:
         await coordinator.async_config_entry_first_refresh()
@@ -127,9 +204,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             callback()
         raise
 
+    if rte_client is not None:
+        # Initial fetch after the first refresh so setup never blocks on
+        # the external API; failures only log a warning.
+        await _async_refresh_rte()
+        cleanup.append(
+            async_track_time_interval(hass, _async_refresh_rte, RTE_REFRESH_INTERVAL)
+        )
+
     entry.runtime_data = ZLinkyRuntimeData(
         coordinator=coordinator, ieee=ieee, cleanup=cleanup
     )
+
+    async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Reload the entry when the RTE options change."""
+        await hass.config_entries.async_reload(entry.entry_id)
+
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

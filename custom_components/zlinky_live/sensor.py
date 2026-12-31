@@ -2,7 +2,10 @@
 
 Exposes the data ZHA does not map on the ZLinky (notably the 0xFF66
 Tempo attributes): today's and tomorrow's color, the current tariff
-period and the TIC mode. Sensors attach to the existing ZHA device.
+period and the TIC mode. Also exposes consumption: per-tier energy
+indexes, a total consumption (the v2 firmware leaves the standard
+summation attribute at 0, so the total sums the tiers) and the live
+apparent power. Sensors attach to the existing ZHA device.
 """
 
 from __future__ import annotations
@@ -15,9 +18,10 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
+    SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, UnitOfEnergy
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -93,6 +97,15 @@ SENSOR_DESCRIPTIONS: tuple[ZLinkySensorEntityDescription, ...] = (
         value_fn=lambda frame: frame.mode.value,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
+    ZLinkySensorEntityDescription(
+        key="tempo_coherence",
+        name="Tempo coherence",
+        icon="mdi:scale-balance",
+        device_class=SensorDeviceClass.ENUM,
+        options=["ok", "mismatch", "unknown"],
+        value_fn=lambda frame: frame.coherence or "unknown",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
 )
 
 
@@ -103,10 +116,55 @@ async def async_setup_entry(
 ) -> None:
     """Set up ZLinky Live sensors from a config entry."""
     runtime = entry.runtime_data
-    async_add_entities(
-        ZLinkySensor(runtime.coordinator, runtime.ieee, description)
+    coordinator = runtime.coordinator
+    ieee = runtime.ieee
+    entities: list[SensorEntity] = [
+        ZLinkySensor(coordinator, ieee, description)
         for description in SENSOR_DESCRIPTIONS
-    )
+    ]
+    for label in _energy_labels(coordinator.data):
+        entities.append(
+            ZLinkyEnergySensor(coordinator, ieee, label, _index_name(label))
+        )
+    entities.append(ZLinkyEnergySensor(coordinator, ieee, "TOTAL", "Total consumption"))
+    entities.append(ZLinkyPowerSensor(coordinator, ieee))
+    async_add_entities(entities)
+
+
+# Friendly names for the history Tempo tier labels; other labels (standard
+# EASFxx, EASDxx, BASE) fall back to the raw label.
+_INDEX_NAMES = {
+    "BBRHCJB": "Blue off-peak",
+    "BBRHPJB": "Blue peak",
+    "BBRHCJW": "White off-peak",
+    "BBRHPJW": "White peak",
+    "BBRHCJR": "Red off-peak",
+    "BBRHPJR": "Red peak",
+    "BASE": "Base",
+}
+
+
+def _index_name(label: str) -> str:
+    return _INDEX_NAMES.get(label, label)
+
+
+def _energy_labels(frame: teleinfo.NormalizedFrame | None) -> list[str]:
+    """Index labels to expose as sensors, in a stable order.
+
+    Includes the labels of the detected mode's mapping even when a read
+    failed, so the entities exist and simply show unknown until data
+    arrives.
+    """
+    if frame is None:
+        return []
+    labels: list[str] = []
+    if frame.mode is teleinfo.TicMode.HISTORIQUE:
+        labels.extend(teleinfo.TEMPO_HISTORY_INDEX_ATTRS.values())
+    elif frame.mode is teleinfo.TicMode.STANDARD:
+        labels.extend(teleinfo.STANDARD_EASF_ATTRS.values())
+        labels.extend(teleinfo.EASD_ATTRS.values())
+    labels.extend(label for label in frame.indexes_wh if label not in labels)
+    return labels
 
 
 class ZLinkySensor(CoordinatorEntity, SensorEntity):
@@ -141,3 +199,65 @@ class ZLinkySensor(CoordinatorEntity, SensorEntity):
         if state_icons and isinstance(value, str) and value in state_icons:
             return state_icons[value]
         return self.entity_description.icon
+
+
+class ZLinkyEnergySensor(CoordinatorEntity, SensorEntity):
+    """An energy index sensor (kWh), or the total when key is 'TOTAL'.
+
+    The v2 firmware leaves the standard summation attribute at 0, so the
+    total sums the tier indexes instead. Values are stored in Wh on the
+    meter and converted to kWh here.
+    """
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+
+    def __init__(
+        self,
+        coordinator: DataUpdateCoordinator,
+        ieee: str,
+        key: str,
+        name: str,
+    ) -> None:
+        super().__init__(coordinator)
+        self._key = key
+        self._attr_name = name
+        self._attr_unique_id = f"{ieee}_energy_{key.lower()}"
+        self._attr_device_info = DeviceInfo(identifiers={("zha", ieee)})
+        self._attr_icon = "mdi:sigma" if key == "TOTAL" else "mdi:counter"
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the index in kWh from the latest normalized frame."""
+        data = self.coordinator.data
+        if data is None:
+            return None
+        if self._key == "TOTAL":
+            if not data.indexes_wh:
+                return None
+            return round(sum(data.indexes_wh.values()) / 1000, 3)
+        value = data.indexes_wh.get(self._key)
+        return round(value / 1000, 3) if value is not None else None
+
+
+class ZLinkyPowerSensor(CoordinatorEntity, SensorEntity):
+    """Live apparent power (VA) from the latest normalized frame."""
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.APPARENT_POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "VA"
+    _attr_icon = "mdi:flash"
+    _attr_name = "Apparent power"
+
+    def __init__(self, coordinator: DataUpdateCoordinator, ieee: str) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{ieee}_apparent_power"
+        self._attr_device_info = DeviceInfo(identifiers={("zha", ieee)})
+
+    @property
+    def native_value(self) -> int | None:
+        data = self.coordinator.data
+        return data.apparent_power_va if data is not None else None
