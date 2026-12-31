@@ -72,8 +72,13 @@ class PriceError(Exception):
     """Fetch or parse failure."""
 
 
-# fetch_text(url) -> awaitable (status_code, body_text)
-FetchTextCallable = Callable[[str], Awaitable[tuple[int, str]]]
+# fetch_text(url, request_headers) -> awaitable (status_code, body_text,
+# response_headers). Request headers carry the conditional cache
+# validator (If-Modified-Since); response headers let the book store
+# the next validator (Last-Modified).
+FetchTextCallable = Callable[
+    [str, dict[str, str] | None], Awaitable[tuple[int, str, dict[str, str]]]
+]
 
 
 def _parse_decimal(raw: str | None) -> float | None:
@@ -100,6 +105,15 @@ def _parse_date(raw: str | None) -> datetime.date | None:
         return datetime.datetime.strptime(text, _DATE_FORMAT).date()
     except ValueError:
         return None
+
+
+def _header(headers: dict[str, str], name: str) -> str | None:
+    """Case-insensitive response header lookup."""
+    lowered = name.lower()
+    for key, value in headers.items():
+        if key.lower() == lowered:
+            return value
+    return None
 
 
 def _parse_grids(option: str, text: str) -> list[PriceGrid]:
@@ -182,33 +196,53 @@ class PriceBook:
 
     All transport goes through the injected ``fetch_text`` callable.
     Individual option failures are tolerated and recorded in
-    ``errors``; only a total failure raises PriceError.
+    ``errors``; previously loaded grids are kept on failure. Loads are
+    conditional: when a grid is already loaded, the book sends its
+    Last-Modified validator and a 304 response keeps the grid without
+    re-downloading or re-parsing the CSV.
     """
 
     def __init__(self, fetch_text: FetchTextCallable) -> None:
         self._fetch_text = fetch_text
         self._grids: dict[str, list[PriceGrid]] = {}
+        self._validators: dict[str, str] = {}
         self.errors: dict[str, str] = {}
 
     async def async_load(self) -> None:
-        """Fetch and parse all three CSVs, tolerating individual failures.
+        """Fetch and parse the three CSVs, tolerating individual failures.
 
         Populates ``errors`` with one entry per failed option. Previously
-        loaded grids are kept for options that fail or return no usable
-        rows, so a transient failure never wipes working price data.
-        PriceError is raised only when nothing is available at all.
+        loaded grids are kept for options that fail, return no usable
+        rows or answer 304 Not Modified, so a transient failure never
+        wipes working price data. PriceError is raised only when nothing
+        is available at all.
         """
         self.errors = {}
         grids: dict[str, list[PriceGrid]] = dict(self._grids)
+        validators: dict[str, str] = dict(self._validators)
         for option, url in _OPTION_URLS.items():
+            # Revalidate only when a grid is already loaded; a 304 then
+            # means "unchanged" and the cached grid stays valid.
+            request_headers = None
+            if option in grids and option in validators:
+                request_headers = {"If-Modified-Since": validators[option]}
             try:
-                status, body = await self._fetch_text(url)
+                status, body, response_headers = await self._fetch_text(
+                    url, request_headers
+                )
+                if status == 304 and option in grids:
+                    continue
                 if not 200 <= status < 300:
                     raise PriceError(f"HTTP status {status} for {url}")
                 parsed = _parse_grids(option, body)
                 if not parsed:
                     raise PriceError(f"No usable price rows in {url}")
                 grids[option] = parsed
+                validator = _header(response_headers, "Last-Modified")
+                if validator:
+                    validators[option] = validator
+                else:
+                    validators.pop(option, None)
             except Exception as err:
                 self.errors[option] = str(err)
         if not grids:
@@ -217,6 +251,7 @@ class PriceBook:
             )
             raise PriceError(f"Could not load any price grid: {details}")
         self._grids = grids
+        self._validators = validators
 
     def _select_grid(
         self, option: str, on: datetime.date, power_kva: int

@@ -72,21 +72,29 @@ TEMPO_NEW_PAIRS = [
 
 
 class FakeFetch:
-    """Duck-typed fetch callable returning canned (status, CSV) per URL.
+    """Duck-typed fetch callable returning canned responses per URL.
 
-    A response may also be an Exception instance, which is raised to
-    simulate a transport error. Records every requested URL.
+    A response is a (status, body) or (status, body, headers) tuple, or
+    an Exception instance raised to simulate a transport error. Records
+    every requested URL and its request headers.
     """
 
     def __init__(self) -> None:
         self.calls: list[str] = []
-        self.responses: dict[str, tuple[int, str] | Exception] = {}
+        self.request_headers: list[dict[str, str] | None] = []
+        self.responses: dict[str, tuple | Exception] = {}
 
-    async def __call__(self, url: str) -> tuple[int, str]:
+    async def __call__(
+        self, url: str, headers: dict[str, str] | None = None
+    ) -> tuple[int, str, dict[str, str]]:
         self.calls.append(url)
+        self.request_headers.append(headers)
         response = self.responses.get(url, (404, "not found"))
         if isinstance(response, Exception):
             raise response
+        if len(response) == 2:
+            status, body = response
+            return status, body, {}
         return response
 
 
@@ -531,3 +539,61 @@ def test_option_for_meter_standard_mode_fallbacks():
     assert (
         prices.option_for_meter("HP BLEUE", has_color=False, has_period=False) is None
     )
+
+
+def test_conditional_load_sends_validator_and_keeps_grid_on_304():
+    """A loaded grid is revalidated with If-Modified-Since; 304 keeps it."""
+    book, fetch = _make_book()
+    fetch.responses[prices.TEMPO_URL] = (
+        200,
+        _tempo_payload(),
+        {"Last-Modified": "Wed, 26 Aug 2026 10:40:42 GMT"},
+    )
+    asyncio.run(book.async_load())
+    on = date(2026, 1, 15)
+    assert book.price_for("tempo", on, 9, "hc", "blue") == 0.11
+
+    # Second load: the tempo CSV answers 304 Not Modified.
+    fetch.responses[prices.TEMPO_URL] = (304, "")
+    fetch.calls.clear()
+    fetch.request_headers.clear()
+    asyncio.run(book.async_load())
+
+    assert book.errors == {}
+    assert book.price_for("tempo", on, 9, "hc", "blue") == 0.11
+    # The validator was sent for tempo (loaded) but not for the others
+    # on the first load; on the second load all three have validators
+    # only if their responses carried Last-Modified.
+    tempo_index = fetch.calls.index(prices.TEMPO_URL)
+    assert fetch.request_headers[tempo_index] == {
+        "If-Modified-Since": "Wed, 26 Aug 2026 10:40:42 GMT"
+    }
+
+
+def test_validator_updated_when_csv_changes():
+    """A 200 response stores the new Last-Modified for the next load."""
+    book, fetch = _make_book()
+    fetch.responses[prices.BASE_URL] = (
+        200,
+        _base_payload(),
+        {"last-modified": "Mon, 01 Jan 2024 00:00:00 GMT"},
+    )
+    asyncio.run(book.async_load())
+    assert book._validators["base"] == "Mon, 01 Jan 2024 00:00:00 GMT"
+
+    fetch.responses[prices.BASE_URL] = (
+        200,
+        _base_payload(),
+        {"Last-Modified": "Fri, 01 Aug 2026 00:00:00 GMT"},
+    )
+    asyncio.run(book.async_load())
+    assert book._validators["base"] == "Fri, 01 Aug 2026 00:00:00 GMT"
+    # Case-insensitive header lookup worked for the lowercase variant.
+    assert book.price_for("base", date(2026, 1, 15), 9, "base", None) == 0.13
+
+
+def test_304_without_loaded_grid_is_an_error():
+    """A 304 on a fresh book cannot satisfy the load."""
+    book, _ = _make_book(tempo=(304, ""), base=(304, ""), hphc=(304, ""))
+    with pytest.raises(prices.PriceError):
+        asyncio.run(book.async_load())

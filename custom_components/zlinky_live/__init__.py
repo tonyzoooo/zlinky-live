@@ -206,9 +206,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         price_session = async_get_clientsession(hass)
 
-        async def _fetch_text(url: str) -> tuple[int, str]:
-            async with price_session.get(url) as resp:
-                return resp.status, await resp.text()
+        async def _fetch_text(
+            url: str, headers: dict[str, str] | None = None
+        ) -> tuple[int, str, dict[str, str]]:
+            async with price_session.get(url, headers=headers) as resp:
+                return resp.status, await resp.text(), dict(resp.headers)
 
         price_book = PriceBook(_fetch_text)
 
