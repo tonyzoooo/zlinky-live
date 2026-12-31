@@ -1,8 +1,7 @@
 """Config flow for the ZLinky Live integration.
 
-Skeleton for phase 0: lets the user pick a ZLinky_TIC device already
-paired in ZHA. Will be completed and integration-tested in phase 1
-(inside a dev HA environment with pytest-homeassistant-custom-component).
+Lets the user pick a ZLinky device already paired in ZHA. Model matching
+is prefix-based so both v1 and v2 hardware (and future revisions) match.
 """
 
 from __future__ import annotations
@@ -15,18 +14,18 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
-from .const import DOMAIN, LIXEE_MANUFACTURER, ZLINKY_MODEL
+from .const import DOMAIN, LIXEE_MANUFACTURER, is_zlinky_model
 
 _LOGGER = logging.getLogger(__name__)
 
 
 def _zlinky_devices(hass: HomeAssistant) -> dict[str, str]:
-    """Return {device_id: display name} for ZLinky_TIC devices paired in ZHA."""
+    """Return {device_id: display name} for ZLinky devices paired in ZHA."""
     registry = dr.async_get(hass)
     return {
         device.id: device.name_by_user or device.name or device.id
         for device in registry.devices.values()
-        if device.manufacturer == LIXEE_MANUFACTURER and device.model == ZLINKY_MODEL
+        if device.manufacturer == LIXEE_MANUFACTURER and is_zlinky_model(device.model)
     }
 
 

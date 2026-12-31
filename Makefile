@@ -19,9 +19,9 @@ test:
 	$(PYTHON) -m pytest -v
 
 test-ha:
-	$(HA_PYTHON) -m pytest tests/test_config_flow.py -v
+	$(HA_PYTHON) -m pytest -c pytest-ha.ini tests_ha/ -v
 
 check: lint
 	$(RUFF) format --check .
 	$(PYTHON) -m pytest -q
-	$(PYTHON) -m py_compile custom_components/zlinky_live/*.py scripts/*.py tests/*.py
+	$(PYTHON) -m py_compile custom_components/zlinky_live/*.py scripts/*.py tests/*.py tests_ha/*.py

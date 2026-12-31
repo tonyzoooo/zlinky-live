@@ -1,7 +1,9 @@
 """Shared pytest helpers.
 
-HA-dependent modules cannot be imported here (homeassistant is not
-installed in this venv), so pure modules are loaded by file path.
+HA-dependent modules cannot be imported in the pure venv (homeassistant
+is not installed there), so pure modules are loaded by file path. The
+repo root is added to sys.path so `custom_components.zlinky_live` is
+importable as a package — its __init__ is deliberately HA-import-free.
 """
 
 from __future__ import annotations
@@ -14,6 +16,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 INTEGRATION_DIR = ROOT / "custom_components" / "zlinky_live"
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 

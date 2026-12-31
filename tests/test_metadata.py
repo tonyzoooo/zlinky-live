@@ -29,7 +29,10 @@ def test_manifest_is_valid():
     assert manifest["domain"] == INTEGRATION_DIR.name
     assert re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"])
     assert manifest["config_flow"] is True
-    assert "zha" in manifest["dependencies"]
+    # Soft ordering only: the integration must degrade gracefully when ZHA
+    # is absent or not yet set up (no hard dependency setup at flow time).
+    assert manifest["after_dependencies"] == ["zha"]
+    assert "dependencies" not in manifest
     assert isinstance(manifest["requirements"], list)
     assert manifest["name"] == "ZLinky Live"
     assert manifest["documentation"].startswith("https://")
@@ -41,6 +44,14 @@ def test_const_matches_manifest(const):
     assert const.MANUFACTURER_CLUSTER_ID == 0xFF66
     assert const.LIXEE_MANUFACTURER == "LiXee"
     assert const.ZLINKY_MODEL == "ZLinky_TIC"
+
+
+def test_zlinky_model_matching(const):
+    assert const.is_zlinky_model("ZLinky_TIC")  # v1 and v2 report this
+    assert const.is_zlinky_model("ZLinky_TICv2")  # future revisions
+    assert not const.is_zlinky_model("TICMeter")
+    assert not const.is_zlinky_model(None)
+    assert not const.is_zlinky_model("")
 
 
 def test_hacs_json():

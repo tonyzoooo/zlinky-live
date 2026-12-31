@@ -22,4 +22,4 @@ jobs:
       - name: Run test suite
         run: python -m pytest -v
       - name: Compile-check all Python modules
-        run: python -m py_compile custom_components/zlinky_live/*.py scripts/*.py tests/*.py
+        run: python -m py_compile custom_components/zlinky_live/*.py scripts/*.py tests/*.py tests_ha/*.py

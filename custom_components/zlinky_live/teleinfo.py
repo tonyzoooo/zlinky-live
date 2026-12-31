@@ -256,18 +256,23 @@ class NormalizedFrame:
     tomorrow_color: TempoColor | None = None
     current_period: Period | None = None
     tariff_label: str | None = None
+    apparent_power_va: int | None = None
     indexes_wh: dict[str, int] = field(default_factory=dict)
     raw_attributes: dict[int, Any] = field(default_factory=dict)
 
 
 def normalize(
-    attributes: dict[int, Any], metering: dict[int, Any] | None = None
+    attributes: dict[int, Any],
+    metering: dict[int, Any] | None = None,
+    electrical: dict[int, Any] | None = None,
 ) -> NormalizedFrame:
     """Normalize raw attribute dicts into a NormalizedFrame.
 
     `attributes` are the 0xFF66 manufacturer cluster attributes (int keys);
     `metering` are the optional Metering cluster (0x0702) attributes, which
-    carry the energy indexes and (history mode) PTEC.
+    carry the energy indexes and (history mode) PTEC; `electrical` are the
+    optional Electrical Measurement cluster (0x0B04) attributes (apparent
+    power).
     """
     mode = detect_mode(attributes)
     frame = NormalizedFrame(mode=mode, raw_attributes=dict(attributes))
@@ -300,4 +305,9 @@ def normalize(
             frame.indexes_wh.update(parse_metering_indexes(metering, mode))
         # Fallback when PTEC is unavailable: today's color from yesterday's
         # persisted DEMAIN or the RTE calendar (phase 2).
+
+    if electrical:
+        value = _attr_int(electrical, ATTR_APPARENT_POWER)
+        if value is not None:
+            frame.apparent_power_va = value
     return frame

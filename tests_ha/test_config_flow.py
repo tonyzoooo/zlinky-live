@@ -1,0 +1,82 @@
+"""Config flow tests — run with the HA venv (`make test-ha`)."""
+
+from __future__ import annotations
+
+from homeassistant import config_entries
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.zlinky_live.const import DOMAIN
+
+ZLINKY_IEEE = "00:11:22:33:44:55:66:77"
+
+
+async def _add_zlinky(hass, model: str = "ZLinky_TIC", ieee: str = ZLINKY_IEEE):
+    entry = MockConfigEntry(domain="zha", data={})
+    entry.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    return registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={("zha", ieee)},
+        manufacturer="LiXee",
+        model=model,
+        name="ZLinky",
+    )
+
+
+async def _init_flow(hass):
+    return await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+
+
+async def test_form_lists_zlinky(hass, enable_custom_integrations):
+    await _add_zlinky(hass)
+    result = await _init_flow(hass)
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {}
+
+
+async def test_form_error_without_zlinky(hass, enable_custom_integrations):
+    result = await _init_flow(hass)
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"] == {"base": "no_zlinky_found"}
+
+
+async def test_create_entry(hass, enable_custom_integrations):
+    device = await _add_zlinky(hass)
+    result = await _init_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"device_id": device.id}
+    )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert result["title"] == "ZLinky"
+    assert result["data"] == {"device_id": device.id}
+
+
+async def test_v2_model_matched(hass, enable_custom_integrations):
+    """Prefix matching must catch model variants beyond the exact string."""
+    device = await _add_zlinky(hass, model="ZLinky_TICv2")
+    result = await _init_flow(hass)
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"] == {}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"device_id": device.id}
+    )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+
+
+async def test_duplicate_aborts(hass, enable_custom_integrations):
+    device = await _add_zlinky(hass)
+    result = await _init_flow(hass)
+    await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"device_id": device.id}
+    )
+    result = await _init_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"device_id": device.id}
+    )
+    assert result["type"] == FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
