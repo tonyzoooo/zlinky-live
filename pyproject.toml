@@ -1,7 +1,7 @@
 [project]
 name = "zlinky-live"
 version = "0.1.0"
-description = "Home Assistant integration for the LiXee ZLinky_TIC — Linky consumption for any tariff, with EDF Tempo colors and forecast"
+description = "ZLinky Live - Home Assistant integration for Linky electricity meters via Zigbee (ZHA), any tariff, with EDF Tempo colors and forecast"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 

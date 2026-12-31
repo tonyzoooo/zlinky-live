@@ -1,6 +1,6 @@
 # ZLinky Live
 
-Home Assistant custom integration for the [LiXee ZLinky_TIC](https://github.com/fairecasoimeme/Zlinky_TIC) (Zigbee Linky teleinfo gateway).
+ZLinky Live is a Home Assistant custom integration for Linky electricity meters, read through the [LiXee ZLinky_TIC](https://github.com/fairecasoimeme/Zlinky_TIC) Zigbee teleinfo gateway.
 
 - Reads the meter through **ZHA** (LiXee manufacturer cluster `0xFF66`) - no Zigbee2MQTT needed.
 - **Any tariff contract**: Base, Heures Creuses / Heures Pleines, Tempo - consumption is normalized the same way for all of them, in both TIC modes (history-mode indexes are disambiguated by the OPTARIF label: BASE, HCHC/HCHP, EJPHN/EJPHPM, BBRx).
