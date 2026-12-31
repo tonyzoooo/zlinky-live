@@ -147,16 +147,37 @@ def _attr_str(attributes: dict[int, Any], attr_id: int) -> str | None:
     return str(value).strip()
 
 
-def detect_mode(attributes: dict[int, Any]) -> TicMode:
-    """Detect the TIC mode from the set of present attributes.
+def _ptec_history_signal(metering: dict[int, Any]) -> bool:
+    """True when the metering cluster carries a history-mode PTEC label.
 
-    Field presence is the primary signal (robust to firmware differences);
-    the linky_mode attribute (0x0300) is only a fallback hint.
+    PTEC only exists in history mode, so it is a decisive signal — the v2
+    firmware answers standard-mode attributes too, which makes plain field
+    presence ambiguous.
     """
-    present = set(attributes)
-    if present & STANDARD_ONLY_ATTRS:
-        return TicMode.STANDARD
-    if present & HISTORY_ONLY_ATTRS:
+    text = _attr_str(metering, ATTR_METERING_PTEC)
+    if not text:
+        return False
+    upper = text.upper().strip()
+    period, color = parse_ptec(upper)
+    return period is not None or color is not None or upper == "BASE"
+
+
+def _has_values(attributes: dict[int, Any], attr_ids) -> bool:
+    """True when any of `attr_ids` holds a non-empty value."""
+    return any(attributes.get(attr_id) not in (None, "") for attr_id in attr_ids)
+
+
+def detect_mode(
+    attributes: dict[int, Any], metering: dict[int, Any] | None = None
+) -> TicMode:
+    """Detect the TIC mode from the present attributes.
+
+    Signal priority: PTEC on the metering cluster (history-only label),
+    then the linky_mode attribute (0x0300) explicit hint, then value-aware
+    field presence (history first: the v2 firmware exposes both attribute
+    sets, so presence alone cannot disambiguate).
+    """
+    if metering and _ptec_history_signal(metering):
         return TicMode.HISTORIQUE
     hint = _attr_int(attributes, ATTR_LINKY_MODE)
     if hint is not None:
@@ -165,6 +186,10 @@ def detect_mode(attributes: dict[int, Any]) -> TicMode:
             return TicMode.STANDARD
         if name == "historique":
             return TicMode.HISTORIQUE
+    if _has_values(attributes, HISTORY_ONLY_ATTRS):
+        return TicMode.HISTORIQUE
+    if _has_values(attributes, STANDARD_ONLY_ATTRS):
+        return TicMode.STANDARD
     return TicMode.UNKNOWN
 
 
@@ -274,7 +299,7 @@ def normalize(
     optional Electrical Measurement cluster (0x0B04) attributes (apparent
     power).
     """
-    mode = detect_mode(attributes)
+    mode = detect_mode(attributes, metering)
     frame = NormalizedFrame(mode=mode, raw_attributes=dict(attributes))
 
     if mode is TicMode.STANDARD:

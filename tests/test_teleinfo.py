@@ -32,6 +32,27 @@ def test_detect_mode_both_mode_attrs_are_not_signals(teleinfo):
     assert teleinfo.detect_mode({0x0010: "HP BLEUE"}) is teleinfo.TicMode.UNKNOWN
 
 
+def test_detect_mode_ptec_signal_wins_over_standard_attrs(teleinfo):
+    """v2 firmware answers both attribute sets; PTEC decides history mode."""
+    attributes = {0x0001: "ROUG", 0x0200: "HPJB", 0x0217: "00000000", 0x0300: 1}
+    metering = {0x0020: "HPJB"}
+    assert teleinfo.detect_mode(attributes, metering) is teleinfo.TicMode.HISTORIQUE
+
+
+def test_detect_mode_base_ptec_is_history(teleinfo):
+    assert teleinfo.detect_mode({}, {0x0020: "BASE"}) is teleinfo.TicMode.HISTORIQUE
+
+
+def test_detect_mode_history_values_win_when_both_sets_present(teleinfo):
+    attributes = {0x0001: "ROUG", 0x0200: "SOMETHING"}
+    assert teleinfo.detect_mode(attributes) is teleinfo.TicMode.HISTORIQUE
+
+
+def test_detect_mode_empty_values_are_not_signals(teleinfo):
+    attributes = {0x0001: "", 0x0200: "LTARF"}
+    assert teleinfo.detect_mode(attributes) is teleinfo.TicMode.STANDARD
+
+
 # --- color / period text parsing ------------------------------------------
 
 

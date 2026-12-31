@@ -36,6 +36,21 @@ class FakeCluster:
         }
         return success, failure
 
+    async def read_attributes_raw(
+        self, attributes: list[int], manufacturer: int | None = None, **kwargs: Any
+    ) -> tuple[list[Any], None]:
+        """Mimic zigpy's raw read: records carry wire-typed values."""
+        if self.error is not None:
+            raise self.error
+        records = [
+            SimpleNamespace(
+                attrid=attr, status=0, value=SimpleNamespace(value=self._values[attr])
+            )
+            for attr in attributes
+            if attr in self._values
+        ]
+        return (records, None)
+
     def on_event(self, event_name: str, callback: Any, with_context: bool = False):
         assert event_name == "attribute_updated"
         self.event_listeners.append(callback)

@@ -121,6 +121,56 @@ class ZLinkyReader:
         )
         return values
 
+    async def _read_cluster_raw(
+        self, cluster_id: int, attrs: list[int]
+    ) -> dict[int, Any]:
+        """Read attributes without zigpy's typed conversion.
+
+        Required for metering attr 0x0020 (PTEC): zigpy's standard Metering
+        cluster defines that ID as `active_register_tier_delivered` (an
+        enum), but the ZLinky firmware sends a PTEC string there — the typed
+        read dies with `KeyError: 'HPJB'`. The raw read deserializes by the
+        wire type byte, so the string survives. Falls back to the typed
+        read on clusters without `read_attributes_raw`.
+        """
+        cluster = self._clusters.get(cluster_id)
+        if cluster is None:
+            _LOGGER.warning("cluster %s not available", hex(cluster_id))
+            return {}
+        read_raw = getattr(cluster, "read_attributes_raw", None)
+        if read_raw is None:
+            return await self._read_cluster(cluster_id, attrs)
+        try:
+            result = await read_raw(attrs)
+        except Exception as err:
+            _LOGGER.warning("raw read failed on cluster %s: %s", hex(cluster_id), err)
+            return {}
+        records = result
+        if isinstance(result, tuple):
+            records = result[0]
+        elif not isinstance(result, list):
+            records = getattr(result, "status_records", None)
+            if records is None:
+                try:
+                    records = result[0]
+                except Exception:
+                    records = []
+        values: dict[int, Any] = {}
+        for record in records or []:
+            if getattr(record, "status", None) != 0:  # foundation.Status.SUCCESS
+                continue
+            typed = getattr(record, "value", None)
+            value = getattr(typed, "value", typed)
+            attr_id = getattr(record, "attrid", None)
+            if attr_id is not None and value is not None:
+                values[int(attr_id)] = value
+        _LOGGER.debug(
+            "cluster %s raw read: %s",
+            hex(cluster_id),
+            {hex(k): v for k, v in values.items()},
+        )
+        return values
+
     def _store(self, cluster_id: int) -> dict[int, Any] | None:
         if cluster_id == teleinfo.MANUFACTURER_CLUSTER_ID:
             return self._manufacturer
@@ -152,11 +202,15 @@ class ZLinkyReader:
         return frame
 
     async def _poll(
-        self, reads: list[tuple[int, list[int]]]
+        self, reads: list[tuple[int, list[int], bool]]
     ) -> teleinfo.NormalizedFrame | None:
-        for cluster_id, attrs in reads:
+        for cluster_id, attrs, raw in reads:
             store = self._store(cluster_id)
-            if store is not None:
+            if store is None:
+                continue
+            if raw:
+                store.update(await self._read_cluster_raw(cluster_id, attrs))
+            else:
                 store.update(await self._read_cluster(cluster_id, attrs))
         return self._frame()
 
@@ -164,8 +218,8 @@ class ZLinkyReader:
         """Read the fast-changing attributes (PTEC, apparent power)."""
         return await self._poll(
             [
-                (teleinfo.METERING_CLUSTER_ID, METERING_FAST_ATTRS),
-                (teleinfo.ELECTRICAL_MEASUREMENT_CLUSTER_ID, ELECTRICAL_ATTRS),
+                (teleinfo.METERING_CLUSTER_ID, METERING_FAST_ATTRS, True),
+                (teleinfo.ELECTRICAL_MEASUREMENT_CLUSTER_ID, ELECTRICAL_ATTRS, False),
             ]
         )
 
@@ -173,8 +227,8 @@ class ZLinkyReader:
         """Read the slow-changing attributes (0xFF66 set + energy indexes)."""
         return await self._poll(
             [
-                (teleinfo.MANUFACTURER_CLUSTER_ID, MANUFACTURER_ATTRS),
-                (teleinfo.METERING_CLUSTER_ID, METERING_SLOW_ATTRS),
+                (teleinfo.MANUFACTURER_CLUSTER_ID, MANUFACTURER_ATTRS, False),
+                (teleinfo.METERING_CLUSTER_ID, METERING_SLOW_ATTRS, False),
             ]
         )
 
@@ -182,9 +236,10 @@ class ZLinkyReader:
         """Read everything once (full refresh); None when nothing readable."""
         return await self._poll(
             [
-                (teleinfo.MANUFACTURER_CLUSTER_ID, MANUFACTURER_ATTRS),
-                (teleinfo.METERING_CLUSTER_ID, METERING_ATTRS),
-                (teleinfo.ELECTRICAL_MEASUREMENT_CLUSTER_ID, ELECTRICAL_ATTRS),
+                (teleinfo.MANUFACTURER_CLUSTER_ID, MANUFACTURER_ATTRS, False),
+                (teleinfo.METERING_CLUSTER_ID, METERING_SLOW_ATTRS, False),
+                (teleinfo.METERING_CLUSTER_ID, METERING_FAST_ATTRS, True),
+                (teleinfo.ELECTRICAL_MEASUREMENT_CLUSTER_ID, ELECTRICAL_ATTRS, False),
             ]
         )
 
