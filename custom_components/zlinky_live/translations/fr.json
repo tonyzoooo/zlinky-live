@@ -1,0 +1,38 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sélectionnez votre ZLinky",
+        "description": "Choisissez l'appareil LiXee ZLinky_TIC appairé dans ZHA.",
+        "data": {
+          "device_id": "Appareil ZLinky"
+        }
+      }
+    },
+    "error": {
+      "no_zlinky_found": "Aucun appareil LiXee ZLinky_TIC trouvé dans ZHA. Appairez-le d'abord.",
+      "unknown_device": "Cet appareil n'est plus disponible."
+    },
+    "abort": {
+      "already_configured": "Ce ZLinky est déjà configuré."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "API RTE Tempo et prix de l'énergie (optionnel)",
+        "description": "Activez l'API RTE pour compléter la couleur du lendemain quand le compteur ne la fournit pas, et pour vérifier la couleur du jour. Créez un compte gratuit sur data.rte-france.com et souscrivez à l'API 'Tempo like supply contract', puis collez vos identifiants ici. Laissez le secret vide pour conserver celui enregistré. Les prix de l'énergie proviennent des données ouvertes de la CRE (sans compte) et donnent le prix du kWh selon la couleur et la période de votre compteur.",
+        "data": {
+          "rte_enabled": "Activer l'API RTE",
+          "rte_client_id": "ID client",
+          "rte_client_secret": "Secret client",
+          "prices_enabled": "Activer les prix (données ouvertes CRE, sans compte)",
+          "subscribed_power": "Puissance souscrite (kVA)"
+        }
+      }
+    },
+    "error": {
+      "missing_credentials": "L'ID client et le secret sont requis quand l'API RTE est activée."
+    }
+  }
+}

@@ -6,19 +6,22 @@ ZLinky Live is a Home Assistant custom integration for Linky electricity meters,
 - **Any tariff contract**: Base, Heures Creuses / Heures Pleines, Tempo - consumption is normalized the same way for all of them, in both TIC modes (history-mode indexes are disambiguated by the OPTARIF label: BASE, HCHC/HCHP, EJPHN/EJPHPM, BBRx).
 - **Both TIC modes supported** (`historique` and `standard`), normalized into the same entities.
 - **EDF Tempo** (when subscribed): colors from the meter itself (today/tomorrow, works offline), plus D+2..D+15 forecast via the RTE Tempo API (optional).
-- Energy-dashboard-ready sensors and a Lovelace card (planned).
+- Energy-dashboard-ready sensors (a custom Lovelace card is deferred, standard dashboard cards are used for now).
 
 ## Status
 
-**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0.**
+**Phase 1 validated on hardware (ZLinky_TIC v2, history mode, Tempo). Phases 2 and 3 shipped in v0.3.x and v0.4.0; current release is v0.6.0.**
 Config flow (v1/v2 device picker), ZHA access layer, hybrid polling and the
 sensors are implemented, tested and confirmed working against the real
 meter: 121 pure-venv tests + 27 HA-venv tests (`make test` / `make test-ha`).
 
 Sensors: today/tomorrow color, current period, TIC mode, Tempo coherence
 (diagnostic), per-tier energy indexes, total consumption (the v2 firmware
-leaves the standard summation at 0, so the total sums the tiers) and live
-apparent power. Polling is hybrid: fast-changing attributes (PTEC, apparent
+leaves the standard summation at 0, so the total sums the tiers), live
+apparent power, season day counters, tempo calendar, and optional price
+sensors (energy price, subscription price). Diagnostic sensors cover power
+exceedance (ADPS) and the raw Linky status word (MOTDETAT). Polling is
+hybrid: fast-changing attributes (PTEC, apparent
 power) every 30 s, slow-changing ones (Tempo colors, tariff option, mode,
 indexes) every 10 min, plus instant updates from zigpy attribute-report
 events when the firmware self-reports.
@@ -69,8 +72,8 @@ make test      # run pytest only
 ```
 
 The parsing core (`custom_components/zlinky_live/teleinfo.py`) has no Home Assistant
-imports and is unit-tested outside of HA. HA-dependent modules are compile-checked
-(`py_compile`) here and will be integration-tested in phase 1 inside a dev HA venv.
+imports and is unit-tested outside of HA. HA-dependent modules are integration-tested
+in a dev HA venv (see below) and compile-checked (`py_compile`) in CI.
 
 ## HA dev environment (phase 1+)
 
@@ -95,7 +98,7 @@ in production (see scratch notes / code comments).
 See [scripts/capture_fixtures.md](scripts/capture_fixtures.md). Real captures replace
 the synthetic example fixtures in `tests/fixtures/`.
 
-## Installation (once released)
+## Installation
 
 - HACS: add `https://github.com/tonyzoooo/zlinky-live` as a custom repository (integration), or
 - Manual: copy `custom_components/zlinky_live` into your HA `config/custom_components/` and restart.
