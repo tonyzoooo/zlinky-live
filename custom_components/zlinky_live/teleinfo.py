@@ -73,9 +73,12 @@ TEMPO_HISTORY_INDEX_ATTRS = {
 # Standard mode: EASF01..EASF10 supplier indexes on tier attributes (Wh).
 STANDARD_EASF_ATTRS = {0x0100 + 2 * i: f"EASF{i + 1:02d}" for i in range(10)}
 
-# TODO: non-Tempo history contracts (BASE/HCHP/EJP) reuse 0x0000/0x0100/0x0102
-# with contract-dependent labels; add their maps when needed (requires OPTARIF
-# to disambiguate, phase 2).
+# History mode, non-Tempo contracts: the same tier attributes carry
+# contract-dependent labels (LiXee firmware docs v9.0, developer summary
+# table). Disambiguated by OPTARIF (0xFF66/0x0000).
+HISTORY_BASE_INDEX_ATTRS = {ATTR_METERING_BASE_INDEX: "BASE"}
+HISTORY_HCHP_INDEX_ATTRS = {0x0100: "HCHC", 0x0102: "HCHP"}
+HISTORY_EJP_INDEX_ATTRS = {0x0100: "EJPHN", 0x0102: "EJPHPM"}
 
 # Attributes that only exist in one mode (per the quirk's comments).
 # 0x0000 (OPTARIF/NGTF), 0x0009, 0x0010 and 0x0100 exist in both modes
@@ -270,16 +273,39 @@ def parse_ptec(text: str | None) -> tuple[Period | None, TempoColor | None]:
     return period, color
 
 
-def parse_metering_indexes(attributes: dict[int, Any], mode: TicMode) -> dict[str, int]:
+def history_index_attrs(tariff_label: str | None) -> dict[int, str]:
+    """Return the history-mode metering index map for an OPTARIF label.
+
+    Prefix matching tolerates truncated labels like 'BBR('; an unknown or
+    missing label yields an empty map rather than mislabeled indexes.
+    """
+    text = (tariff_label or "").strip().upper().rstrip("(")
+    if text.startswith("BBR"):
+        return TEMPO_HISTORY_INDEX_ATTRS
+    if text.startswith("BASE"):
+        return HISTORY_BASE_INDEX_ATTRS
+    if text.startswith("HC"):
+        return HISTORY_HCHP_INDEX_ATTRS
+    if text.startswith("EJP"):
+        return HISTORY_EJP_INDEX_ATTRS
+    return {}
+
+
+def parse_metering_indexes(
+    attributes: dict[int, Any],
+    mode: TicMode,
+    tariff_label: str | None = None,
+) -> dict[str, int]:
     """Extract energy indexes (Wh) from raw Metering cluster (0x0702) attributes.
 
-    History/Tempo: BBRx labels; standard: EASFxx labels. Non-Tempo history
-    contracts (BASE/HCHP/EJP) are not mapped yet (see TODO above).
+    History mode: labels depend on the contract, disambiguated by the
+    OPTARIF tariff label (Tempo BBRx, BASE, HCHC/HCHP, EJPHN/EJPHPM).
+    Standard mode: EASFxx labels.
     """
     if mode is TicMode.STANDARD:
         mapping = STANDARD_EASF_ATTRS
     elif mode is TicMode.HISTORIQUE:
-        mapping = TEMPO_HISTORY_INDEX_ATTRS
+        mapping = history_index_attrs(tariff_label)
     else:
         return {}
     indexes: dict[str, int] = {}
@@ -348,12 +374,9 @@ def normalize(
             _attr_str(attributes, ATTR_TOMORROW_COLOR)
         )
         if metering:
-            frame.indexes_wh.update(parse_metering_indexes(metering, mode))
-            # Non-Tempo history contracts (BASE): single index on 0x0000.
-            if (frame.tariff_label or "").upper().startswith("BASE"):
-                base = _attr_int(metering, ATTR_METERING_BASE_INDEX)
-                if base is not None:
-                    frame.indexes_wh["BASE"] = base
+            frame.indexes_wh.update(
+                parse_metering_indexes(metering, mode, frame.tariff_label)
+            )
         # Fallback when PTEC is unavailable: today's color from yesterday's
         # persisted DEMAIN or the RTE calendar (phase 2).
 

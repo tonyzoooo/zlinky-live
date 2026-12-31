@@ -3,7 +3,7 @@
 Home Assistant custom integration for the [LiXee ZLinky_TIC](https://github.com/fairecasoimeme/Zlinky_TIC) (Zigbee Linky teleinfo gateway).
 
 - Reads the meter through **ZHA** (LiXee manufacturer cluster `0xFF66`) - no Zigbee2MQTT needed.
-- **Any tariff contract**: Base, Heures Creuses / Heures Pleines, Tempo - consumption is normalized the same way for all of them.
+- **Any tariff contract**: Base, Heures Creuses / Heures Pleines, Tempo - consumption is normalized the same way for all of them, in both TIC modes (history-mode indexes are disambiguated by the OPTARIF label: BASE, HCHC/HCHP, EJPHN/EJPHPM, BBRx).
 - **Both TIC modes supported** (`historique` and `standard`), normalized into the same entities.
 - **EDF Tempo** (when subscribed): colors from the meter itself (today/tomorrow, works offline), plus D+2..D+15 forecast via the RTE Tempo API (optional).
 - Energy-dashboard-ready sensors and a Lovelace card (planned).

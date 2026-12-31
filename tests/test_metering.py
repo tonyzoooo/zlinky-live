@@ -36,7 +36,7 @@ def test_parse_ptec(teleinfo):
 
 def test_parse_metering_indexes_tempo_history(teleinfo):
     indexes = teleinfo.parse_metering_indexes(
-        EXAMPLE_METERING_ATTRS, teleinfo.TicMode.HISTORIQUE
+        EXAMPLE_METERING_ATTRS, teleinfo.TicMode.HISTORIQUE, "BBR"
     )
     assert indexes == {
         "BBRHCJB": 1000001,
@@ -46,6 +46,36 @@ def test_parse_metering_indexes_tempo_history(teleinfo):
         "BBRHCJR": 500005,
         "BBRHPJR": 600006,
     }
+
+
+def test_history_index_attrs_contracts(teleinfo):
+    """OPTARIF disambiguates the shared tier attributes (LiXee docs v9.0)."""
+    assert teleinfo.history_index_attrs("BBR") == teleinfo.TEMPO_HISTORY_INDEX_ATTRS
+    assert teleinfo.history_index_attrs("BBR(") == teleinfo.TEMPO_HISTORY_INDEX_ATTRS
+    assert teleinfo.history_index_attrs("BASE") == {0x0000: "BASE"}
+    assert teleinfo.history_index_attrs("HC..") == {0x0100: "HCHC", 0x0102: "HCHP"}
+    assert teleinfo.history_index_attrs("EJP") == {0x0100: "EJPHN", 0x0102: "EJPHPM"}
+    assert teleinfo.history_index_attrs(None) == {}
+    assert teleinfo.history_index_attrs("") == {}
+    # Any "HC" prefix is the HP/HC contract per the LiXee docs ("HC..");
+    # special contracts (e.g. super creuses) require standard mode anyway.
+    assert teleinfo.history_index_attrs("HCRE") == {0x0100: "HCHC", 0x0102: "HCHP"}
+    assert teleinfo.history_index_attrs("XXX") == {}
+
+
+def test_parse_metering_indexes_history_contracts(teleinfo):
+    attrs = {0x0000: 5000, 0x0100: 1000, 0x0102: 2000}
+    assert teleinfo.parse_metering_indexes(
+        attrs, teleinfo.TicMode.HISTORIQUE, "BASE"
+    ) == {"BASE": 5000}
+    assert teleinfo.parse_metering_indexes(
+        attrs, teleinfo.TicMode.HISTORIQUE, "HC"
+    ) == {"HCHC": 1000, "HCHP": 2000}
+    assert teleinfo.parse_metering_indexes(
+        attrs, teleinfo.TicMode.HISTORIQUE, "EJP"
+    ) == {"EJPHN": 1000, "EJPHPM": 2000}
+    # Unknown label: no mislabeled indexes.
+    assert teleinfo.parse_metering_indexes(attrs, teleinfo.TicMode.HISTORIQUE) == {}
 
 
 def test_parse_metering_indexes_standard(teleinfo):
@@ -69,6 +99,35 @@ def test_normalize_history_with_metering(teleinfo, historique_fixture):
     assert frame.current_period is teleinfo.Period.HC
     assert frame.tomorrow_color is teleinfo.TempoColor.RED
     assert frame.indexes_wh == {"BBRHCJB": 1000001, "BBRHPJB": 2000002}
+
+
+def test_normalize_history_base_contract(teleinfo):
+    """BASE history contract: single index on 0x0000, no Tempo colors."""
+    attributes = {
+        0x0000: "BASE",  # OPTARIF
+        0x0300: 0,  # linky_mode = historique
+    }
+    metering = {0x0000: 1234567, 0x0020: "BASE"}
+    frame = teleinfo.normalize(attributes, metering=metering)
+    assert frame.mode is teleinfo.TicMode.HISTORIQUE
+    assert frame.tariff_label == "BASE"
+    assert frame.indexes_wh == {"BASE": 1234567}
+    assert frame.today_color is None
+    assert frame.current_period is None
+
+
+def test_normalize_history_hchp_contract(teleinfo):
+    """HCHP history contract: HCHC/HCHP indexes, period from PTEC."""
+    attributes = {
+        0x0000: "HC....",  # OPTARIF (truncated-style label)
+        0x0300: 0,
+    }
+    metering = {0x0100: 1000, 0x0102: 2000, 0x0020: "HP.."}
+    frame = teleinfo.normalize(attributes, metering=metering)
+    assert frame.mode is teleinfo.TicMode.HISTORIQUE
+    assert frame.indexes_wh == {"HCHC": 1000, "HCHP": 2000}
+    assert frame.current_period is teleinfo.Period.HP
+    assert frame.today_color is None
 
 
 def test_normalize_standard_with_metering(teleinfo, standard_fixture):

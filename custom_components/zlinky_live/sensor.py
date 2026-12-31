@@ -160,8 +160,8 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-# Friendly names for the history Tempo tier labels; other labels (standard
-# EASFxx, EASDxx, BASE) fall back to the raw label.
+# Friendly names for the history tier labels; other labels (standard
+# EASFxx, EASDxx) fall back to the raw label.
 _INDEX_NAMES = {
     "BBRHCJB": "Blue off-peak",
     "BBRHPJB": "Blue peak",
@@ -170,6 +170,10 @@ _INDEX_NAMES = {
     "BBRHCJR": "Red off-peak",
     "BBRHPJR": "Red peak",
     "BASE": "Base",
+    "HCHC": "Off-peak",
+    "HCHP": "Peak",
+    "EJPHN": "EJP normal hours",
+    "EJPHPM": "EJP mobile peak",
 }
 
 
@@ -188,7 +192,7 @@ def _energy_labels(frame: teleinfo.NormalizedFrame | None) -> list[str]:
         return []
     labels: list[str] = []
     if frame.mode is teleinfo.TicMode.HISTORIQUE:
-        labels.extend(teleinfo.TEMPO_HISTORY_INDEX_ATTRS.values())
+        labels.extend(teleinfo.history_index_attrs(frame.tariff_label).values())
     elif frame.mode is teleinfo.TicMode.STANDARD:
         labels.extend(teleinfo.STANDARD_EASF_ATTRS.values())
         labels.extend(teleinfo.EASD_ATTRS.values())

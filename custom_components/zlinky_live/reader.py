@@ -50,8 +50,11 @@ METERING_FAST_ATTRS = [teleinfo.ATTR_METERING_PTEC]
 ELECTRICAL_ATTRS = [teleinfo.ATTR_APPARENT_POWER]
 
 # Slow-changing: the energy tier indexes (history BBRx keys are a subset of
-# the standard EASF keys, so the standard list covers both modes).
-METERING_SLOW_ATTRS = sorted(teleinfo.STANDARD_EASF_ATTRS)
+# the standard EASF keys, so the standard list covers both modes) plus the
+# history BASE contract index on 0x0000.
+METERING_SLOW_ATTRS = sorted(
+    set(teleinfo.STANDARD_EASF_ATTRS) | {teleinfo.ATTR_METERING_BASE_INDEX}
+)
 METERING_ATTRS = METERING_FAST_ATTRS + METERING_SLOW_ATTRS
 
 # Attributes we act on when the firmware self-reports them.
