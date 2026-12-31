@@ -7,3 +7,25 @@ license = { text = "MIT" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors
+    "F",      # pyflakes
+    "I",      # isort (import ordering)
+    "UP",     # pyupgrade (modern python syntax)
+    "B",      # flake8-bugbear (likely bugs)
+    "SIM",    # flake8-simplify
+    "C4",     # flake8-comprehensions
+    "RUF",    # ruff-specific rules
+    "ASYNC",  # flake8-async (HA is async-heavy)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Sample log lines in test data are inherently longer than 88 chars and
+# must stay byte-exact for the parser tests.
+"tests/test_parse_zha_log.py" = ["E501"]

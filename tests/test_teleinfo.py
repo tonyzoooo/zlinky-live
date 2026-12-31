@@ -1,10 +1,11 @@
 """Tests for the pure teleinfo parsing core."""
+
 from __future__ import annotations
 
 import pytest
 
-
 # --- mode detection -------------------------------------------------------
+
 
 def test_detect_mode_standard_fixture(teleinfo, standard_fixture):
     attrs = teleinfo.attributes_from_json(standard_fixture["attributes"])
@@ -32,6 +33,7 @@ def test_detect_mode_both_mode_attrs_are_not_signals(teleinfo):
 
 
 # --- color / period text parsing ------------------------------------------
+
 
 @pytest.mark.parametrize(
     ("text", "expected"),
@@ -69,11 +71,12 @@ def test_parse_period_text(teleinfo, text, expected):
 
 # --- STGE status register ---------------------------------------------------
 
+
 @pytest.mark.parametrize(
     ("value", "today", "tomorrow"),
     [
-        ("0000000B", "RED", "WHITE"),   # 0b1011: today=11, tomorrow=10
-        ("00000007", "RED", "BLUE"),    # 0b0111: today=11, tomorrow=01
+        ("0000000B", "RED", "WHITE"),  # 0b1011: today=11, tomorrow=10
+        ("00000007", "RED", "BLUE"),  # 0b0111: today=11, tomorrow=01
         ("00000000", None, None),
         (0x0000000B, "RED", "WHITE"),
         ("not-hex", None, None),
@@ -88,8 +91,11 @@ def test_decode_stge(teleinfo, value, today, tomorrow):
 
 # --- normalization -----------------------------------------------------------
 
+
 def test_normalize_standard_fixture(teleinfo, standard_fixture):
-    frame = teleinfo.normalize(teleinfo.attributes_from_json(standard_fixture["attributes"]))
+    frame = teleinfo.normalize(
+        teleinfo.attributes_from_json(standard_fixture["attributes"])
+    )
     assert frame.mode is teleinfo.TicMode.STANDARD
     assert frame.today_color is teleinfo.TempoColor.RED
     assert frame.tomorrow_color is teleinfo.TempoColor.WHITE
@@ -108,7 +114,9 @@ def test_normalize_standard_stge_fallback_when_no_ltarf(teleinfo):
 
 
 def test_normalize_historique_fixture(teleinfo, historique_fixture):
-    frame = teleinfo.normalize(teleinfo.attributes_from_json(historique_fixture["attributes"]))
+    frame = teleinfo.normalize(
+        teleinfo.attributes_from_json(historique_fixture["attributes"])
+    )
     assert frame.mode is teleinfo.TicMode.HISTORIQUE
     assert frame.tomorrow_color is teleinfo.TempoColor.RED
     assert frame.today_color is None  # derived day-over-day by the integration
@@ -125,6 +133,7 @@ def test_normalize_unknown_mode(teleinfo):
 
 # --- fixture key conversion ---------------------------------------------------
 
+
 def test_attributes_from_json(teleinfo):
     assert teleinfo.attributes_from_json({"0x0001": "ROUG", "0x0203": 42}) == {
         0x0001: "ROUG",
@@ -135,7 +144,9 @@ def test_attributes_from_json(teleinfo):
 
 def test_normalize_base_contract_fixture(teleinfo, base_fixture):
     """Non-Tempo contracts normalize too, simply without colors."""
-    frame = teleinfo.normalize(teleinfo.attributes_from_json(base_fixture["attributes"]))
+    frame = teleinfo.normalize(
+        teleinfo.attributes_from_json(base_fixture["attributes"])
+    )
     assert frame.mode is teleinfo.TicMode.HISTORIQUE
     assert frame.tariff_label == "BASE"
     assert frame.today_color is None

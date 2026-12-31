@@ -4,14 +4,15 @@ Skeleton for phase 0: lets the user pick a ZLinky_TIC device already
 paired in ZHA. Will be completed and integration-tested in phase 1
 (inside a dev HA environment with pytest-homeassistant-custom-component).
 """
+
 from __future__ import annotations
 
 import logging
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN, LIXEE_MANUFACTURER, ZLINKY_MODEL

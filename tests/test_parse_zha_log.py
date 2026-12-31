@@ -1,4 +1,5 @@
 """Tests for scripts/parse_zha_log.py."""
+
 from __future__ import annotations
 
 import json
@@ -18,7 +19,7 @@ def test_parse_log_extracts_cluster_attributes(log_parser):
     assert attributes == {
         0x0300: 1,
         0x0001: "ROUG",
-        0x0217: 11,          # "0000000B" read as hex (contains a hex letter)
+        0x0217: 11,  # "0000000B" read as hex (contains a hex letter)
         0x0200: "HP ROUGE",  # quotes stripped
     }
 

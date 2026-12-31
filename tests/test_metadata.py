@@ -1,4 +1,5 @@
 """Tests for repo metadata: manifest, hacs.json, strings, JSON validity."""
+
 from __future__ import annotations
 
 import json
@@ -36,7 +37,7 @@ def test_manifest_is_valid():
 
 def test_const_matches_manifest(const):
     manifest = _load(INTEGRATION_DIR / "manifest.json")
-    assert const.DOMAIN == manifest["domain"]
+    assert manifest["domain"] == const.DOMAIN
     assert const.MANUFACTURER_CLUSTER_ID == 0xFF66
     assert const.LIXEE_MANUFACTURER == "LiXee"
     assert const.ZLINKY_MODEL == "ZLinky_TIC"

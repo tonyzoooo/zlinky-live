@@ -9,6 +9,7 @@ Attribute IDs come from the official ZHA quirk
 Everything marked "VERIFY" must be confirmed against a real meter
 capture during phase 0 (see scripts/capture_fixtures.md).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -18,24 +19,24 @@ from typing import Any
 MANUFACTURER_CLUSTER_ID = 0xFF66
 
 # --- Attribute IDs (from zhaquirks/lixee/zlinky.py) ---
-ATTR_TARIFF_OPTION = 0x0000        # history: OPTARIF / standard: NGTF (both modes)
-ATTR_TOMORROW_COLOR = 0x0001       # history: DEMAIN (4 chars)
-ATTR_HPHC_SCHEDULE = 0x0002        # history: HHPHC
-ATTR_LINKY_STATUS = 0x0009         # MOTDETAT (from v13, mode unspecified)
-ATTR_TARIFF_PERIOD = 0x0010        # both modes (from v15)
-ATTR_ACQUISITION_TIME = 0x0100     # both modes (from v7)
-ATTR_LTARF = 0x0200                # standard: current tariff label
-ATTR_NTARF = 0x0201                # standard: current tariff index number
-ATTR_CURRENT_DATE = 0x0202         # standard: DATE
-ATTR_EASD01 = 0x0203               # standard: active energy withdrawn indexes (Wh)
+ATTR_TARIFF_OPTION = 0x0000  # history: OPTARIF / standard: NGTF (both modes)
+ATTR_TOMORROW_COLOR = 0x0001  # history: DEMAIN (4 chars)
+ATTR_HPHC_SCHEDULE = 0x0002  # history: HHPHC
+ATTR_LINKY_STATUS = 0x0009  # MOTDETAT (from v13, mode unspecified)
+ATTR_TARIFF_PERIOD = 0x0010  # both modes (from v15)
+ATTR_ACQUISITION_TIME = 0x0100  # both modes (from v7)
+ATTR_LTARF = 0x0200  # standard: current tariff label
+ATTR_NTARF = 0x0201  # standard: current tariff index number
+ATTR_CURRENT_DATE = 0x0202  # standard: DATE
+ATTR_EASD01 = 0x0203  # standard: active energy withdrawn indexes (Wh)
 ATTR_EASD02 = 0x0204
 ATTR_EASD03 = 0x0205
 ATTR_EASD04 = 0x0206
-ATTR_STGE = 0x0217                 # standard: status register (8 hex chars)
-ATTR_NJOURF = 0x0225               # standard: current calendar day number
-ATTR_NJOURF_NEXT = 0x0226          # standard: next calendar day number
-ATTR_PJOURF_NEXT = 0x0227          # standard: next day profile (98 chars)
-ATTR_LINKY_MODE = 0x0300           # both modes (from v4)
+ATTR_STGE = 0x0217  # standard: status register (8 hex chars)
+ATTR_NJOURF = 0x0225  # standard: current calendar day number
+ATTR_NJOURF_NEXT = 0x0226  # standard: next calendar day number
+ATTR_PJOURF_NEXT = 0x0227  # standard: next day profile (98 chars)
+ATTR_LINKY_MODE = 0x0300  # both modes (from v4)
 
 EASD_ATTRS = {
     ATTR_EASD01: "EASD01",

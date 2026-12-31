@@ -3,6 +3,7 @@
 HA-dependent modules cannot be imported here (homeassistant is not
 installed in this venv), so pure modules are loaded by file path.
 """
+
 from __future__ import annotations
 
 import importlib.util

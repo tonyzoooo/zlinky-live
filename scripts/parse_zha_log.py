@@ -2,7 +2,7 @@
 """Parse ZHA/zigpy debug logs into a zlinky-live fixture file.
 
 Usage (from your workstation, after copying home-assistant.log off the VM):
-    python3 scripts/parse_zha_log.py home-assistant.log --out tests/fixtures/capture.json
+    python3 scripts/parse_zha_log.py home-assistant.log --out capture.json
 
 The parser targets attribute-report lines for the LiXee manufacturer
 cluster 0xFF66. Log formats vary between HA/zigpy versions; the regexes
@@ -13,13 +13,14 @@ Known limitation: a purely numeric value is read as decimal unless it
 contains hex letters or a 0x prefix, so an all-digit hex value would be
 misread. Verify captured values against the meter display.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 CLUSTER_ID = 0xFF66
@@ -74,12 +75,12 @@ def build_fixture(attributes: dict[int, object], source: str) -> dict:
     return {
         "metadata": {
             "source": source,
-            "captured_at": datetime.now(timezone.utc).isoformat(),
+            "captured_at": datetime.now(UTC).isoformat(),
             "device": "LiXee ZLinky_TIC",
             "cluster": hex(CLUSTER_ID),
             "tic_mode": "unknown",
             "note": "Captured from ZHA debug logs. Fill in tic_mode and firmware, "
-                    "and verify values against the meter.",
+            "and verify values against the meter.",
         },
         "attributes": {hex(k): v for k, v in sorted(attributes.items())},
     }
@@ -94,7 +95,10 @@ def main(argv: list[str] | None = None) -> int:
 
     attributes = parse_log(args.logfile.read_text(errors="replace"), args.cluster)
     if not attributes:
-        print(f"No attribute reports found for cluster {hex(args.cluster)}", file=sys.stderr)
+        print(
+            f"No attribute reports found for cluster {hex(args.cluster)}",
+            file=sys.stderr,
+        )
         return 1
     fixture = build_fixture(attributes, source=str(args.logfile))
     args.out.write_text(json.dumps(fixture, indent=2) + "\n")

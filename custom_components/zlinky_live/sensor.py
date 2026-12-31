@@ -3,6 +3,7 @@
 Phase 0 skeleton: entity creation lands in phase 1, built on the
 normalized frames produced by teleinfo.normalize().
 """
+
 from __future__ import annotations
 
 import logging

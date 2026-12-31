@@ -1,4 +1,5 @@
 """Tests validating every fixture file in tests/fixtures/."""
+
 from __future__ import annotations
 
 import json

@@ -25,10 +25,14 @@ Home Assistant custom integration for the [LiXee ZLinky_TIC](https://github.com/
 
 ## Development
 
+Linting and formatting use [Ruff](https://docs.astral.sh/ruff/) (Rust-based,
+replaces flake8/black/isort). Common tasks are in the `Makefile`:
+
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install pytest
-.venv/bin/python -m pytest -v
+make install   # create .venv and install dev tools (pytest, ruff)
+make check     # lint + format check + tests + compile check — same as CI
+make format    # auto-fix lint issues and reformat
+make test      # run pytest only
 ```
 
 The parsing core (`custom_components/zlinky_live/teleinfo.py`) has no Home Assistant
